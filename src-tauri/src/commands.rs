@@ -1,0 +1,345 @@
+use crate::git;
+use crate::models::*;
+use crate::pty::PtyManager;
+use crate::store::StateStore;
+use chrono::Utc;
+use std::path::Path;
+use std::sync::Arc;
+use tauri::{AppHandle, State};
+use uuid::Uuid;
+
+pub struct AppData {
+    pub store: StateStore,
+    pub pty: Arc<PtyManager>,
+}
+
+#[tauri::command]
+pub fn get_app_state(data: State<'_, AppData>) -> Result<AppState, String> {
+    Ok(data.store.snapshot())
+}
+
+#[tauri::command]
+pub fn open_project(data: State<'_, AppData>, path: String) -> Result<Project, String> {
+    let repo = Path::new(&path);
+    if !repo.exists() {
+        return Err("Path does not exist".into());
+    }
+    if !git::is_git_repo(repo) {
+        return Err("Selected folder is not a git repository".into());
+    }
+
+    let canonical = std::fs::canonicalize(repo)
+        .map_err(|e| e.to_string())?
+        .to_string_lossy()
+        .trim_start_matches(r"\\?\")
+        .to_string();
+
+    data.store
+        .update(|state| {
+            if let Some(existing) = state
+                .projects
+                .iter()
+                .find(|p| paths_equal(&p.repo_path, &canonical))
+            {
+                state.active_project_id = Some(existing.id.clone());
+                return existing.clone();
+            }
+
+            let project = Project {
+                id: Uuid::new_v4().to_string(),
+                name: git::repo_name(Path::new(&canonical)),
+                repo_path: canonical.clone(),
+                created_at: Utc::now(),
+            };
+            state.active_project_id = Some(project.id.clone());
+            state.projects.push(project.clone());
+            project
+        })
+        .map_err(|e| e.to_string())
+}
+
+#[tauri::command]
+pub fn set_active_project(data: State<'_, AppData>, project_id: String) -> Result<(), String> {
+    data.store
+        .update(|state| {
+            if state.projects.iter().any(|p| p.id == project_id) {
+                state.active_project_id = Some(project_id);
+            }
+        })
+        .map_err(|e| e.to_string())
+}
+
+#[tauri::command]
+pub fn create_workspace(
+    data: State<'_, AppData>,
+    req: CreateWorkspaceRequest,
+) -> Result<Workspace, String> {
+    let project = data
+        .store
+        .with(|s| s.projects.iter().find(|p| p.id == req.project_id).cloned())
+        .ok_or_else(|| "Project not found".to_string())?;
+
+    let name = req.name.trim();
+    if name.is_empty() {
+        return Err("Workspace name is required".into());
+    }
+
+    let branch = git::branch_name(name);
+    let agent_type = req.agent_type.unwrap_or_default();
+    let worktree_path = git::create_worktree(
+        Path::new(&project.repo_path),
+        name,
+        &branch,
+        req.base_ref.as_deref(),
+    )
+    .map_err(|e| e.to_string())?;
+
+    let workspace = Workspace {
+        id: Uuid::new_v4().to_string(),
+        project_id: project.id,
+        name: name.to_string(),
+        branch,
+        worktree_path: worktree_path.to_string_lossy().to_string(),
+        agent_type,
+        status: WorkspaceStatus::Idle,
+        session_id: None,
+        last_error: None,
+        created_at: Utc::now(),
+        archived: false,
+    };
+
+    data.store
+        .update(|state| {
+            state.workspaces.push(workspace.clone());
+        })
+        .map_err(|e| e.to_string())?;
+
+    Ok(workspace)
+}
+
+#[tauri::command]
+pub fn archive_workspace(data: State<'_, AppData>, workspace_id: String) -> Result<(), String> {
+    data.pty.kill_workspace(&workspace_id);
+    data.store
+        .update(|state| {
+            if let Some(ws) = state.workspaces.iter_mut().find(|w| w.id == workspace_id) {
+                ws.archived = true;
+                ws.status = WorkspaceStatus::Idle;
+                ws.session_id = None;
+            }
+        })
+        .map_err(|e| e.to_string())
+}
+
+#[tauri::command]
+pub fn delete_workspace(data: State<'_, AppData>, workspace_id: String) -> Result<(), String> {
+    data.pty.kill_workspace(&workspace_id);
+
+    let (project_path, worktree_path, branch) = data
+        .store
+        .with(|state| {
+            state
+                .workspaces
+                .iter()
+                .find(|w| w.id == workspace_id)
+                .and_then(|ws| {
+                    state
+                        .projects
+                        .iter()
+                        .find(|p| p.id == ws.project_id)
+                        .map(|p| (p.repo_path.clone(), ws.worktree_path.clone(), ws.branch.clone()))
+                })
+        })
+        .ok_or_else(|| "Workspace not found".to_string())?;
+
+    git::remove_worktree(
+        Path::new(&project_path),
+        Path::new(&worktree_path),
+        Some(&branch),
+    )
+    .map_err(|e| e.to_string())?;
+
+    data.store
+        .update(|state| {
+            state.workspaces.retain(|w| w.id != workspace_id);
+        })
+        .map_err(|e| e.to_string())
+}
+
+#[tauri::command]
+pub fn set_workspace_agent(
+    data: State<'_, AppData>,
+    workspace_id: String,
+    agent_type: AgentType,
+) -> Result<Workspace, String> {
+    data.store
+        .update(|state| {
+            let ws = state
+                .workspaces
+                .iter_mut()
+                .find(|w| w.id == workspace_id)
+                .ok_or_else(|| "Workspace not found".to_string())?;
+            ws.agent_type = agent_type;
+            Ok(ws.clone())
+        })
+        .map_err(|e| e.to_string())?
+}
+
+#[tauri::command]
+pub fn spawn_agent(
+    app: AppHandle,
+    data: State<'_, AppData>,
+    req: SpawnAgentRequest,
+) -> Result<Workspace, String> {
+    let workspace = data
+        .store
+        .with(|s| s.workspaces.iter().find(|w| w.id == req.workspace_id).cloned())
+        .ok_or_else(|| "Workspace not found".to_string())?;
+
+    if workspace.archived {
+        return Err("Workspace is archived".into());
+    }
+
+    if let Some(old) = &workspace.session_id {
+        data.pty.kill(old);
+    }
+
+    let session_id = Uuid::new_v4().to_string();
+    data.pty
+        .create_session(
+            app,
+            session_id.clone(),
+            Some(workspace.id.clone()),
+            &workspace.worktree_path,
+            workspace.agent_type.clone(),
+            req.cols,
+            req.rows,
+        )
+        .map_err(|e| {
+            let msg = e.to_string();
+            let _ = data.store.update(|state| {
+                if let Some(ws) = state.workspaces.iter_mut().find(|w| w.id == req.workspace_id) {
+                    ws.status = WorkspaceStatus::Error;
+                    ws.last_error = Some(msg.clone());
+                    ws.session_id = None;
+                }
+            });
+            msg
+        })?;
+
+    data.store
+        .update(|state| {
+            let ws = state
+                .workspaces
+                .iter_mut()
+                .find(|w| w.id == req.workspace_id)
+                .unwrap();
+            ws.session_id = Some(session_id);
+            ws.status = WorkspaceStatus::Running;
+            ws.last_error = None;
+            ws.clone()
+        })
+        .map_err(|e| e.to_string())
+}
+
+#[tauri::command]
+pub fn stop_agent(data: State<'_, AppData>, workspace_id: String) -> Result<Workspace, String> {
+    data.pty.kill_workspace(&workspace_id);
+    data.store
+        .update(|state| {
+            let ws = state
+                .workspaces
+                .iter_mut()
+                .find(|w| w.id == workspace_id)
+                .ok_or_else(|| "Workspace not found".to_string())?;
+            ws.session_id = None;
+            ws.status = WorkspaceStatus::Idle;
+            Ok(ws.clone())
+        })
+        .map_err(|e| e.to_string())?
+}
+
+#[tauri::command]
+pub fn pty_write(data: State<'_, AppData>, session_id: String, data_in: String) -> Result<(), String> {
+    data.pty.write(&session_id, &data_in).map_err(|e| e.to_string())
+}
+
+#[tauri::command]
+pub fn pty_resize(
+    data: State<'_, AppData>,
+    session_id: String,
+    cols: u16,
+    rows: u16,
+) -> Result<(), String> {
+    data.pty
+        .resize(&session_id, cols, rows)
+        .map_err(|e| e.to_string())
+}
+
+#[tauri::command]
+pub fn mark_session_exited(
+    data: State<'_, AppData>,
+    session_id: String,
+    workspace_id: Option<String>,
+) -> Result<(), String> {
+    data.pty.kill(&session_id);
+    data.store
+        .update(|state| {
+            if let Some(ws_id) = workspace_id {
+                if let Some(ws) = state.workspaces.iter_mut().find(|w| w.id == ws_id) {
+                    if ws.session_id.as_deref() == Some(&session_id) {
+                        ws.session_id = None;
+                        ws.status = WorkspaceStatus::Exited;
+                    }
+                }
+            } else {
+                for ws in state.workspaces.iter_mut() {
+                    if ws.session_id.as_deref() == Some(&session_id) {
+                        ws.session_id = None;
+                        ws.status = WorkspaceStatus::Exited;
+                    }
+                }
+            }
+        })
+        .map_err(|e| e.to_string())
+}
+
+#[tauri::command]
+pub fn get_workspace_diff(
+    data: State<'_, AppData>,
+    workspace_id: String,
+) -> Result<WorkspaceDiff, String> {
+    let workspace = data
+        .store
+        .with(|s| s.workspaces.iter().find(|w| w.id == workspace_id).cloned())
+        .ok_or_else(|| "Workspace not found".to_string())?;
+
+    let path = Path::new(&workspace.worktree_path);
+    let files = git::workspace_diff_files(path).map_err(|e| e.to_string())?;
+    let stat = git::diff_stat(path).unwrap_or_default();
+
+    Ok(WorkspaceDiff {
+        workspace_id,
+        branch: workspace.branch,
+        files,
+        stat,
+    })
+}
+
+#[tauri::command]
+pub fn list_agent_binaries() -> Vec<AgentBinaryInfo> {
+    vec![
+        crate::pty::check_agent(AgentType::Opencode),
+        crate::pty::check_agent(AgentType::Claude),
+    ]
+}
+
+fn paths_equal(a: &str, b: &str) -> bool {
+    let norm = |s: &str| {
+        s.trim_start_matches(r"\\?\")
+            .replace('/', "\\")
+            .trim_end_matches(['\\', '/'])
+            .to_lowercase()
+    };
+    norm(a) == norm(b)
+}

@@ -1,0 +1,49 @@
+# Alur
+
+Multi-agent parallel coding orchestrator — run OpenCode / Claude Code sessions in isolated git worktrees from one desktop dashboard.
+
+**Status:** Phase 1 (Terminal Shell)  
+**Stack:** Tauri 2 · React · TypeScript · Tailwind · portable-pty · xterm.js
+
+## Features (Phase 1)
+
+- Open a git repo and create multiple workspaces
+- Each workspace = `git worktree` + branch `alur/<name>`
+- Multi-pane terminal grid (xterm.js)
+- Agent picker: OpenCode (default) or Claude Code
+- Per-workspace git diff viewer
+
+## Prerequisites
+
+- Node.js 20+
+- pnpm
+- Rust (stable) + platform C toolchain (MSVC Build Tools on Windows)
+- Git
+- [OpenCode](https://opencode.ai) and/or Claude Code on PATH
+
+## Develop
+
+```bash
+pnpm install
+pnpm tauri dev
+```
+
+## Build
+
+```bash
+pnpm tauri build
+```
+
+## Worktree layout
+
+```
+{repoParent}/.alur/{repoName}/{workspaceName}/
+```
+
+Branches: `alur/<workspace-name>`
+
+## Phase roadmap
+
+1. **Phase 1** — Terminal shell (this release)
+2. **Phase 2** — Shared context MCP server
+3. **Phase 3** — Swarm orchestration (roles, mailbox, dispatch)

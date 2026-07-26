@@ -1,0 +1,129 @@
+use chrono::{DateTime, Utc};
+use serde::{Deserialize, Serialize};
+
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
+#[serde(rename_all = "snake_case")]
+pub enum AgentType {
+    Opencode,
+    Claude,
+}
+
+impl AgentType {
+    pub fn command(&self) -> &'static str {
+        match self {
+            AgentType::Opencode => "opencode",
+            AgentType::Claude => "claude",
+        }
+    }
+}
+
+impl Default for AgentType {
+    fn default() -> Self {
+        AgentType::Opencode
+    }
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
+#[serde(rename_all = "snake_case")]
+pub enum WorkspaceStatus {
+    Idle,
+    Running,
+    Exited,
+    Error,
+}
+
+impl Default for WorkspaceStatus {
+    fn default() -> Self {
+        WorkspaceStatus::Idle
+    }
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct Project {
+    pub id: String,
+    pub name: String,
+    pub repo_path: String,
+    pub created_at: DateTime<Utc>,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct Workspace {
+    pub id: String,
+    pub project_id: String,
+    pub name: String,
+    pub branch: String,
+    pub worktree_path: String,
+    pub agent_type: AgentType,
+    pub status: WorkspaceStatus,
+    pub session_id: Option<String>,
+    pub last_error: Option<String>,
+    pub created_at: DateTime<Utc>,
+    pub archived: bool,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, Default)]
+#[serde(rename_all = "camelCase")]
+pub struct AppState {
+    pub projects: Vec<Project>,
+    pub workspaces: Vec<Workspace>,
+    pub active_project_id: Option<String>,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct PtyDataEvent {
+    pub session_id: String,
+    pub data: String,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct PtyExitEvent {
+    pub session_id: String,
+    pub workspace_id: Option<String>,
+    pub code: Option<u32>,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct DiffFile {
+    pub path: String,
+    pub status: String,
+    pub patch: String,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct WorkspaceDiff {
+    pub workspace_id: String,
+    pub branch: String,
+    pub files: Vec<DiffFile>,
+    pub stat: String,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct CreateWorkspaceRequest {
+    pub project_id: String,
+    pub name: String,
+    pub agent_type: Option<AgentType>,
+    pub base_ref: Option<String>,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct SpawnAgentRequest {
+    pub workspace_id: String,
+    pub cols: u16,
+    pub rows: u16,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct AgentBinaryInfo {
+    pub agent_type: AgentType,
+    pub available: bool,
+    pub path: Option<String>,
+}
