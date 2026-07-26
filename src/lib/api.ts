@@ -3,7 +3,10 @@ import type {
   AgentBinaryInfo,
   AgentType,
   AppState,
+  KnowledgeEntry,
   Project,
+  Task,
+  TaskStatus,
   Workspace,
   WorkspaceDiff,
 } from "./types";
@@ -52,4 +55,54 @@ export const api = {
   getWorkspaceDiff: (workspaceId: string) =>
     invoke<WorkspaceDiff>("get_workspace_diff", { workspaceId }),
   listAgentBinaries: () => invoke<AgentBinaryInfo[]>("list_agent_binaries"),
+  listTasks: (projectId?: string | null, status?: TaskStatus | null) =>
+    invoke<Task[]>("list_tasks", {
+      projectId: projectId ?? null,
+      status: status ?? null,
+    }),
+  createTask: (args: {
+    projectId: string;
+    title: string;
+    description?: string;
+    acceptanceCriteria?: string;
+    workspaceId?: string | null;
+  }) =>
+    invoke<Task>("create_task", {
+      req: {
+        projectId: args.projectId,
+        title: args.title,
+        description: args.description ?? null,
+        acceptanceCriteria: args.acceptanceCriteria ?? null,
+        status: null,
+        workspaceId: args.workspaceId ?? null,
+      },
+    }),
+  updateTask: (args: {
+    id: string;
+    title?: string;
+    description?: string;
+    acceptanceCriteria?: string;
+    status?: TaskStatus;
+    workspaceId?: string | null;
+    clearWorkspace?: boolean;
+  }) =>
+    invoke<Task>("update_task", {
+      req: {
+        id: args.id,
+        title: args.title ?? null,
+        description: args.description ?? null,
+        acceptanceCriteria: args.acceptanceCriteria ?? null,
+        status: args.status ?? null,
+        workspaceId: args.workspaceId ?? null,
+        clearWorkspace: args.clearWorkspace ?? false,
+      },
+    }),
+  getTask: (taskId: string) => invoke<Task | null>("get_task", { taskId }),
+  listKnowledge: (projectId: string) =>
+    invoke<KnowledgeEntry[]>("list_knowledge", { projectId }),
+  upsertKnowledge: (projectId: string, key: string, content: string) =>
+    invoke<KnowledgeEntry>("upsert_knowledge", {
+      req: { projectId, key, content },
+    }),
+  getSharedDbPath: () => invoke<string>("get_shared_db_path"),
 };

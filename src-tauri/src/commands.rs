@@ -2,6 +2,7 @@ use crate::git;
 use crate::models::*;
 use crate::pty::PtyManager;
 use crate::store::StateStore;
+use crate::tasks::{shared_db_path, TaskStore};
 use chrono::Utc;
 use std::path::Path;
 use std::sync::Arc;
@@ -11,6 +12,7 @@ use uuid::Uuid;
 pub struct AppData {
     pub store: StateStore,
     pub pty: Arc<PtyManager>,
+    pub tasks: Arc<TaskStore>,
 }
 
 #[tauri::command]
@@ -385,6 +387,65 @@ pub fn list_agent_binaries() -> Vec<AgentBinaryInfo> {
         crate::pty::check_agent(AgentType::Opencode),
         crate::pty::check_agent(AgentType::Claude),
     ]
+}
+
+#[tauri::command]
+pub fn list_tasks(
+    data: State<'_, AppData>,
+    project_id: Option<String>,
+    status: Option<TaskStatus>,
+) -> Result<Vec<Task>, String> {
+    data.tasks
+        .list_tasks(project_id.as_deref(), status.as_ref())
+        .map_err(|e| e.to_string())
+}
+
+#[tauri::command]
+pub fn create_task(
+    data: State<'_, AppData>,
+    req: CreateTaskRequest,
+) -> Result<Task, String> {
+    data.tasks.create_task(req).map_err(|e| e.to_string())
+}
+
+#[tauri::command]
+pub fn update_task(
+    data: State<'_, AppData>,
+    req: UpdateTaskRequest,
+) -> Result<Task, String> {
+    data.tasks.update_task(req).map_err(|e| e.to_string())
+}
+
+#[tauri::command]
+pub fn get_task(data: State<'_, AppData>, task_id: String) -> Result<Option<Task>, String> {
+    data.tasks.get_task(&task_id).map_err(|e| e.to_string())
+}
+
+#[tauri::command]
+pub fn list_knowledge(
+    data: State<'_, AppData>,
+    project_id: String,
+) -> Result<Vec<KnowledgeEntry>, String> {
+    data.tasks
+        .list_knowledge(&project_id)
+        .map_err(|e| e.to_string())
+}
+
+#[tauri::command]
+pub fn upsert_knowledge(
+    data: State<'_, AppData>,
+    req: UpsertKnowledgeRequest,
+) -> Result<KnowledgeEntry, String> {
+    data.tasks
+        .upsert_knowledge(&req.project_id, &req.key, &req.content)
+        .map_err(|e| e.to_string())
+}
+
+#[tauri::command]
+pub fn get_shared_db_path() -> Result<String, String> {
+    shared_db_path()
+        .map(|p| p.to_string_lossy().to_string())
+        .map_err(|e| e.to_string())
 }
 
 fn paths_equal(a: &str, b: &str) -> bool {

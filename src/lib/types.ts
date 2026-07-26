@@ -57,3 +57,27 @@ export interface PtyExitEvent {
   workspaceId: string | null;
   code: number | null;
 }
+
+export type TaskStatus = "todo" | "in_progress" | "in_review" | "done";
+
+export interface Task {
+  id: string;
+  projectId: string;
+  title: string;
+  description: string;
+  acceptanceCriteria: string;
+  status: TaskStatus;
+  workspaceId: string | null;
+  claimedBy: string | null;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface KnowledgeEntry {
+  id: string;
+  projectId: string;
+  key: string;
+  content: string;
+  createdAt: string;
+  updatedAt: string;
+}

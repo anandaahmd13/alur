@@ -3,6 +3,8 @@ import { listen } from "@tauri-apps/api/event";
 import { Sidebar } from "./components/Sidebar";
 import { TerminalGrid } from "./components/TerminalGrid";
 import { DiffPanel } from "./components/DiffPanel";
+import { TaskPanel } from "./components/TaskPanel";
+import { KnowledgePanel } from "./components/KnowledgePanel";
 import { useAppStore } from "./stores/appStore";
 import type { PtyExitEvent } from "./lib/types";
 
@@ -12,6 +14,11 @@ function App() {
   const setError = useAppStore((s) => s.setError);
   const onSessionExit = useAppStore((s) => s.onSessionExit);
   const loading = useAppStore((s) => s.loading);
+  const showTasks = useAppStore((s) => s.showTasks);
+  const showKnowledge = useAppStore((s) => s.showKnowledge);
+  const setShowTasks = useAppStore((s) => s.setShowTasks);
+  const setShowKnowledge = useAppStore((s) => s.setShowKnowledge);
+  const setShowDiff = useAppStore((s) => s.setShowDiff);
 
   useEffect(() => {
     void refresh();
@@ -35,7 +42,41 @@ function App() {
     <div className="flex h-full flex-col bg-zinc-950 text-zinc-100">
       <header className="flex h-9 items-center gap-3 border-b border-zinc-800 px-3 text-xs">
         <span className="font-semibold tracking-wide">Alur</span>
-        <span className="text-zinc-600">Phase 1 · Terminal Shell</span>
+        <span className="text-zinc-600">Phase 2 · Shared Context</span>
+        <div className="flex items-center gap-1">
+          <button
+            className={`rounded px-2 py-0.5 ${
+              showTasks
+                ? "bg-zinc-100 text-zinc-900"
+                : "bg-zinc-800 text-zinc-400 hover:bg-zinc-700"
+            }`}
+            onClick={() => {
+              setShowTasks(!showTasks);
+              if (!showTasks) {
+                setShowKnowledge(false);
+                setShowDiff(false);
+              }
+            }}
+          >
+            Tasks
+          </button>
+          <button
+            className={`rounded px-2 py-0.5 ${
+              showKnowledge
+                ? "bg-zinc-100 text-zinc-900"
+                : "bg-zinc-800 text-zinc-400 hover:bg-zinc-700"
+            }`}
+            onClick={() => {
+              setShowKnowledge(!showKnowledge);
+              if (!showKnowledge) {
+                setShowTasks(false);
+                setShowDiff(false);
+              }
+            }}
+          >
+            Knowledge
+          </button>
+        </div>
         {loading && <span className="text-zinc-500">Working…</span>}
         {error && (
           <div className="ml-auto flex max-w-[50%] items-center gap-2 truncate text-red-400">
@@ -57,6 +98,8 @@ function App() {
           <TerminalGrid />
         </main>
         <DiffPanel />
+        <TaskPanel />
+        <KnowledgePanel />
       </div>
     </div>
   );

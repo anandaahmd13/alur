@@ -4,6 +4,9 @@ import type {
   AgentBinaryInfo,
   AgentType,
   AppState,
+  KnowledgeEntry,
+  Task,
+  TaskStatus,
   Workspace,
   WorkspaceDiff,
 } from "../lib/types";
@@ -14,10 +17,15 @@ interface UiState {
   selectedWorkspaceId: string | null;
   showArchived: boolean;
   showDiff: boolean;
+  showTasks: boolean;
+  showKnowledge: boolean;
   diff: WorkspaceDiff | null;
   agents: AgentBinaryInfo[];
+  tasks: Task[];
+  knowledge: KnowledgeEntry[];
   createName: string;
   gridCols: 1 | 2 | 3;
+  sharedDbPath: string | null;
 }
 
 interface AppStore extends AppState, UiState {
@@ -33,6 +41,8 @@ interface AppStore extends AppState, UiState {
   stop: (workspaceId: string) => Promise<void>;
   loadDiff: (workspaceId: string) => Promise<void>;
   setShowDiff: (show: boolean) => void;
+  setShowTasks: (show: boolean) => void;
+  setShowKnowledge: (show: boolean) => void;
   setCreateName: (name: string) => void;
   setGridCols: (cols: 1 | 2 | 3) => void;
   setError: (error: string | null) => void;
@@ -42,6 +52,17 @@ interface AppStore extends AppState, UiState {
     workspaceId: string | null,
     code: number | null,
   ) => Promise<void>;
+  loadTasks: () => Promise<void>;
+  createTask: (args: {
+    title: string;
+    description?: string;
+    acceptanceCriteria?: string;
+    workspaceId?: string | null;
+  }) => Promise<void>;
+  updateTaskStatus: (id: string, status: TaskStatus) => Promise<void>;
+  assignTaskWorkspace: (id: string, workspaceId: string | null) => Promise<void>;
+  loadKnowledge: () => Promise<void>;
+  upsertKnowledge: (key: string, content: string) => Promise<void>;
 }
 
 const emptyState: AppState = {
@@ -57,15 +78,22 @@ export const useAppStore = create<AppStore>((set, get) => ({
   selectedWorkspaceId: null,
   showArchived: false,
   showDiff: false,
+  showTasks: false,
+  showKnowledge: false,
   diff: null,
   agents: [],
+  tasks: [],
+  knowledge: [],
   createName: "",
   gridCols: 2,
+  sharedDbPath: null,
 
   setError: (error) => set({ error }),
   setCreateName: (createName) => set({ createName }),
   setGridCols: (gridCols) => set({ gridCols }),
   setShowDiff: (showDiff) => set({ showDiff }),
+  setShowTasks: (showTasks) => set({ showTasks }),
+  setShowKnowledge: (showKnowledge) => set({ showKnowledge }),
   selectWorkspace: (selectedWorkspaceId) => set({ selectedWorkspaceId }),
 
   applyWorkspace: (workspace) =>
@@ -78,19 +106,29 @@ export const useAppStore = create<AppStore>((set, get) => ({
   refresh: async () => {
     set({ loading: true, error: null });
     try {
-      const [state, agents] = await Promise.all([
+      const [state, agents, sharedDbPath] = await Promise.all([
         api.getAppState(),
         api.listAgentBinaries(),
+        api.getSharedDbPath().catch(() => null),
       ]);
       const selected =
         get().selectedWorkspaceId &&
         state.workspaces.some((w) => w.id === get().selectedWorkspaceId)
           ? get().selectedWorkspaceId
-          : state.workspaces.find(
-              (w) =>
-                w.projectId === state.activeProjectId && !w.archived,
-            )?.id ?? null;
-      set({ ...state, agents, selectedWorkspaceId: selected, loading: false });
+          : (state.workspaces.find(
+              (w) => w.projectId === state.activeProjectId && !w.archived,
+            )?.id ?? null);
+      set({
+        ...state,
+        agents,
+        sharedDbPath,
+        selectedWorkspaceId: selected,
+        loading: false,
+      });
+      if (state.activeProjectId) {
+        void get().loadTasks();
+        void get().loadKnowledge();
+      }
     } catch (e) {
       set({ loading: false, error: String(e) });
     }
@@ -160,7 +198,13 @@ export const useAppStore = create<AppStore>((set, get) => ({
     set({ error: null });
     try {
       const diff = await api.getWorkspaceDiff(workspaceId);
-      set({ diff, showDiff: true, selectedWorkspaceId: workspaceId });
+      set({
+        diff,
+        showDiff: true,
+        showTasks: false,
+        showKnowledge: false,
+        selectedWorkspaceId: workspaceId,
+      });
     } catch (e) {
       set({ error: String(e) });
     }
@@ -169,5 +213,77 @@ export const useAppStore = create<AppStore>((set, get) => ({
   onSessionExit: async (sessionId, workspaceId, code) => {
     await api.markSessionExited(sessionId, workspaceId, code);
     await get().refresh();
+  },
+
+  loadTasks: async () => {
+    const projectId = get().activeProjectId;
+    if (!projectId) {
+      set({ tasks: [] });
+      return;
+    }
+    try {
+      const tasks = await api.listTasks(projectId);
+      set({ tasks });
+    } catch (e) {
+      set({ error: String(e) });
+    }
+  },
+
+  createTask: async (args) => {
+    const projectId = get().activeProjectId;
+    if (!projectId) return;
+    try {
+      await api.createTask({ projectId, ...args });
+      await get().loadTasks();
+    } catch (e) {
+      set({ error: String(e) });
+    }
+  },
+
+  updateTaskStatus: async (id, status) => {
+    try {
+      await api.updateTask({ id, status });
+      await get().loadTasks();
+    } catch (e) {
+      set({ error: String(e) });
+    }
+  },
+
+  assignTaskWorkspace: async (id, workspaceId) => {
+    try {
+      await api.updateTask({
+        id,
+        workspaceId,
+        clearWorkspace: workspaceId == null,
+      });
+      await get().loadTasks();
+    } catch (e) {
+      set({ error: String(e) });
+    }
+  },
+
+  loadKnowledge: async () => {
+    const projectId = get().activeProjectId;
+    if (!projectId) {
+      set({ knowledge: [] });
+      return;
+    }
+    try {
+      const knowledge = await api.listKnowledge(projectId);
+      set({ knowledge });
+    } catch (e) {
+      set({ error: String(e) });
+    }
+  },
+
+  upsertKnowledge: async (key, content) => {
+    const projectId = get().activeProjectId;
+    if (!projectId) return;
+    try {
+      await api.upsertKnowledge(projectId, key, content);
+      await get().loadKnowledge();
+    } catch (e) {
+      set({ error: String(e) });
+    }
   },
 }));
