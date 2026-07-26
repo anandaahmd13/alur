@@ -240,7 +240,7 @@ Checkbox list for AI/dev execution. **Commit and push after each completed flow*
 - [x] Copy branch name
 - [x] Suggest `gh pr create --head <branch>`
 - [x] Optional: open worktree in OS file manager
-- [ ] Optional: basic merge into base branch from UI (guardrails)
+- [x] Optional: basic merge into base branch from UI (guardrails) — via Approve & merge (Phase 3.4)
 
 #### Phase 1 polish / hardening
 - [x] Interactive smoke: 4 workspaces parallel without UI freeze (manual: `pnpm tauri dev`)
