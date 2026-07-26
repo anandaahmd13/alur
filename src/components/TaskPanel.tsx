@@ -1,6 +1,8 @@
 import { useEffect, useState } from "react";
 import { useAppStore } from "../stores/appStore";
 import type { Task, TaskStatus } from "../lib/types";
+import { Button, Input, PanelHeader, Select, Textarea } from "./ui";
+import { cn } from "../lib/cn";
 
 const STATUSES: TaskStatus[] = [
   "todo",
@@ -16,13 +18,13 @@ function statusLabel(s: TaskStatus) {
 function statusClass(s: TaskStatus) {
   switch (s) {
     case "todo":
-      return "text-zinc-400";
+      return "text-muted";
     case "in_progress":
-      return "text-sky-400";
+      return "text-accent-hover";
     case "in_review":
-      return "text-amber-400";
+      return "text-status-exited";
     case "done":
-      return "text-emerald-400";
+      return "text-status-running";
   }
 }
 
@@ -69,94 +71,96 @@ export function TaskPanel() {
   };
 
   return (
-    <div className="flex w-[380px] shrink-0 flex-col border-l border-zinc-800 bg-zinc-950">
-      <div className="flex items-center gap-2 border-b border-zinc-800 px-3 py-2">
-        <div className="min-w-0 flex-1">
-          <div className="text-sm font-medium text-zinc-100">Tasks</div>
-          <div className="text-[11px] text-zinc-500">
-            shared context · Phase 2
-          </div>
-        </div>
-        <button
-          className="rounded bg-emerald-700 px-2 py-1 text-xs text-white hover:bg-emerald-600"
+    <div className="flex w-[380px] shrink-0 flex-col border-l border-border-subtle bg-surface-raised/60 backdrop-blur-xl">
+      <PanelHeader title="Tasks" subtitle="shared context · Phase 2">
+        <Button
+          variant="success"
+          size="sm"
           onClick={() => void dispatchTasks()}
           title="Assign unassigned todos to idle builders"
         >
           Dispatch
-        </button>
-        <button
-          className="rounded bg-zinc-800 px-2 py-1 text-xs hover:bg-zinc-700"
-          onClick={() => void loadTasks()}
-        >
+        </Button>
+        <Button size="sm" onClick={() => void loadTasks()}>
           Refresh
-        </button>
-        <button
-          className="rounded bg-zinc-800 px-2 py-1 text-xs hover:bg-zinc-700"
-          onClick={() => setShowTasks(false)}
-        >
+        </Button>
+        <Button size="sm" onClick={() => setShowTasks(false)}>
           Close
-        </button>
-      </div>
+        </Button>
+      </PanelHeader>
 
       {!activeProjectId ? (
-        <p className="p-3 text-xs text-zinc-600">Open a project first.</p>
+        <p className="p-3 text-xs text-faint">Open a project first.</p>
       ) : (
         <>
-          <div className="space-y-2 border-b border-zinc-800 p-3">
-            <input
+          <div className="space-y-2.5 border-b border-border-subtle p-4">
+            <Input
+              raised
+              className="w-full"
               value={title}
               onChange={(e) => setTitle(e.target.value)}
               placeholder="Task title"
-              className="w-full rounded border border-zinc-700 bg-zinc-900 px-2 py-1.5 text-xs outline-none focus:border-sky-600"
+              aria-label="Task title"
             />
-            <textarea
+            <Textarea
+              raised
+              className="w-full"
               value={description}
               onChange={(e) => setDescription(e.target.value)}
               placeholder="Description (optional)"
               rows={2}
-              className="w-full resize-none rounded border border-zinc-700 bg-zinc-900 px-2 py-1.5 text-xs outline-none focus:border-sky-600"
+              aria-label="Task description"
             />
-            <textarea
+            <Textarea
+              raised
+              className="w-full"
               value={criteria}
               onChange={(e) => setCriteria(e.target.value)}
               placeholder="Acceptance criteria (optional)"
               rows={2}
-              className="w-full resize-none rounded border border-zinc-700 bg-zinc-900 px-2 py-1.5 text-xs outline-none focus:border-sky-600"
+              aria-label="Acceptance criteria"
             />
-            <button
+            <Button
+              variant="primary"
+              size="md"
+              className="w-full"
               onClick={() => void handleCreate()}
               disabled={!title.trim()}
-              className="w-full rounded bg-sky-600 px-2 py-1.5 text-xs font-medium text-white hover:bg-sky-500 disabled:opacity-40"
             >
               Create task
-            </button>
+            </Button>
           </div>
 
           <div className="min-h-0 flex-1 overflow-y-auto">
             {tasks.length === 0 ? (
-              <p className="p-3 text-xs text-zinc-600">No tasks yet.</p>
+              <p className="p-3 text-xs text-faint">No tasks yet.</p>
             ) : (
-              <ul className="divide-y divide-zinc-900">
+              <ul className="divide-y divide-border-subtle">
                 {tasks.map((t) => (
-                  <li key={t.id} className="p-3">
+                  <li key={t.id} className="p-4">
                     <button
-                      className="w-full text-left"
+                      type="button"
+                      className="w-full rounded-md text-left outline-none focus-visible:ring-1 focus-visible:ring-focus-ring"
                       onClick={() =>
                         setSelected(selected?.id === t.id ? null : t)
                       }
+                      aria-expanded={selected?.id === t.id}
                     >
                       <div className="flex items-start gap-2">
                         <span
-                          className={`mt-0.5 text-[10px] font-semibold uppercase ${statusClass(t.status)}`}
+                          className={cn(
+                            "mt-0.5 text-micro font-semibold uppercase",
+                            statusClass(t.status),
+                          )}
                         >
                           {statusLabel(t.status)}
                         </span>
-                        <span className="min-w-0 flex-1 text-xs font-medium text-zinc-200">
+                        <span className="min-w-0 flex-1 text-xs font-medium text-fg">
                           {t.title}
                         </span>
                       </div>
                       {t.workspaceId && (
-                        <div className="mt-1 text-[10px] text-zinc-600">
+                        <div className="mt-1 text-micro text-muted">
                           ws:{" "}
                           {projectWorkspaces.find((w) => w.id === t.workspaceId)
                             ?.name ?? t.workspaceId.slice(0, 8)}
@@ -165,41 +169,40 @@ export function TaskPanel() {
                     </button>
 
                     {selected?.id === t.id && (
-                      <div className="mt-2 space-y-2 rounded border border-zinc-800 bg-zinc-900/50 p-2">
+                      <div className="mt-2 space-y-2 rounded-md border border-border-subtle bg-surface-raised p-2">
                         {t.description && (
-                          <p className="text-[11px] text-zinc-400 whitespace-pre-wrap">
+                          <p className="whitespace-pre-wrap text-caption text-fg-secondary">
                             {t.description}
                           </p>
                         )}
                         {t.acceptanceCriteria && (
                           <div>
-                            <div className="text-[10px] font-semibold uppercase text-zinc-600">
+                            <div className="text-micro font-semibold uppercase text-muted">
                               Acceptance
                             </div>
-                            <p className="text-[11px] text-zinc-400 whitespace-pre-wrap">
+                            <p className="whitespace-pre-wrap text-caption text-fg-secondary">
                               {t.acceptanceCriteria}
                             </p>
                           </div>
                         )}
                         <div className="flex flex-wrap gap-1">
                           {STATUSES.map((s) => (
-                            <button
+                            <Button
                               key={s}
+                              size="xs"
+                              variant={s === t.status ? "toggleOn" : "toggle"}
                               disabled={s === t.status}
                               onClick={() => void updateTaskStatus(t.id, s)}
-                              className={`rounded px-1.5 py-0.5 text-[10px] ${
-                                s === t.status
-                                  ? "bg-zinc-100 text-zinc-900"
-                                  : "bg-zinc-800 text-zinc-400 hover:bg-zinc-700"
-                              } disabled:opacity-50`}
                             >
                               {statusLabel(s)}
-                            </button>
+                            </Button>
                           ))}
                         </div>
-                        <select
-                          className="w-full rounded border border-zinc-700 bg-zinc-950 px-1.5 py-1 text-[11px]"
+                        <Select
+                          text="caption"
+                          className="w-full"
                           value={t.workspaceId ?? ""}
+                          aria-label={`Assign workspace for ${t.title}`}
                           onChange={(e) =>
                             void assignTaskWorkspace(
                               t.id,
@@ -213,31 +216,34 @@ export function TaskPanel() {
                               {w.name} ({w.role})
                             </option>
                           ))}
-                        </select>
+                        </Select>
                         <div className="flex flex-wrap gap-1">
                           {t.status === "in_progress" && (
-                            <button
-                              className="rounded bg-amber-700 px-2 py-0.5 text-[10px] text-white hover:bg-amber-600"
+                            <Button
+                              size="xs"
+                              className="bg-status-exited/15 text-status-exited hover:bg-status-exited/25"
                               onClick={() => void submitForReview(t.id)}
                             >
                               Submit review
-                            </button>
+                            </Button>
                           )}
                           {t.status === "in_review" && t.workspaceId && (
-                            <button
-                              className="rounded bg-emerald-700 px-2 py-0.5 text-[10px] text-white hover:bg-emerald-600"
+                            <Button
+                              variant="success"
+                              size="xs"
                               onClick={() =>
                                 void approveAndMerge(t.workspaceId!, t.id)
                               }
                             >
                               Approve & merge
-                            </button>
+                            </Button>
                           )}
                           {t.status === "in_review" &&
                             !t.workspaceId &&
                             selectedWorkspaceId && (
-                              <button
-                                className="rounded bg-emerald-700 px-2 py-0.5 text-[10px] text-white hover:bg-emerald-600"
+                              <Button
+                                variant="success"
+                                size="xs"
                                 onClick={() =>
                                   void approveAndMerge(
                                     selectedWorkspaceId,
@@ -246,7 +252,7 @@ export function TaskPanel() {
                                 }
                               >
                                 Approve selected ws
-                              </button>
+                              </Button>
                             )}
                         </div>
                       </div>

@@ -1,5 +1,6 @@
 import { openPath } from "@tauri-apps/plugin-opener";
 import { useAppStore } from "../stores/appStore";
+import { Button, PanelHeader } from "./ui";
 
 export function DiffPanel() {
   const showDiff = useAppStore((s) => s.showDiff);
@@ -27,66 +28,54 @@ export function DiffPanel() {
   };
 
   return (
-    <div className="flex w-[420px] shrink-0 flex-col border-l border-zinc-800 bg-zinc-950">
-      <div className="flex items-center gap-2 border-b border-zinc-800 px-3 py-2">
-        <div className="min-w-0 flex-1">
-          <div className="text-sm font-medium text-zinc-100">Diff</div>
-          <div className="truncate text-[11px] text-zinc-500">{diff.branch}</div>
-        </div>
-        <button
-          className="rounded bg-zinc-800 px-2 py-1 text-xs hover:bg-zinc-700"
-          onClick={() => void loadDiff(diff.workspaceId)}
-        >
+    <div className="flex w-[420px] shrink-0 flex-col border-l border-border-subtle bg-surface-raised/60 backdrop-blur-xl">
+      <PanelHeader title="Diff" subtitle={diff.branch}>
+        <Button size="sm" onClick={() => void loadDiff(diff.workspaceId)}>
           Refresh
-        </button>
-        <button
-          className="rounded bg-zinc-800 px-2 py-1 text-xs hover:bg-zinc-700"
-          onClick={() => void copyBranch()}
-        >
+        </Button>
+        <Button size="sm" onClick={() => void copyBranch()}>
           Copy branch
-        </button>
+        </Button>
         {workspace && (
-          <button
-            className="rounded bg-zinc-800 px-2 py-1 text-xs hover:bg-zinc-700"
-            onClick={() => void openFolder()}
-          >
+          <Button size="sm" onClick={() => void openFolder()}>
             Folder
-          </button>
+          </Button>
         )}
-        <button
-          className="rounded bg-zinc-800 px-2 py-1 text-xs hover:bg-zinc-700"
-          onClick={() => setShowDiff(false)}
-        >
+        <Button size="sm" onClick={() => setShowDiff(false)}>
           Close
-        </button>
-      </div>
+        </Button>
+      </PanelHeader>
 
       {diff.stat && (
-        <pre className="border-b border-zinc-800 px-3 py-2 text-[11px] text-zinc-400 whitespace-pre-wrap">
+        <pre className="whitespace-pre-wrap border-b border-border-subtle px-3 py-2 text-caption text-fg-secondary">
           {diff.stat.trim() || "No changes"}
         </pre>
       )}
 
       <div className="min-h-0 flex-1 overflow-y-auto">
         {diff.files.length === 0 ? (
-          <p className="p-3 text-xs text-zinc-600">Working tree clean.</p>
+          <p className="p-3 text-xs text-faint">Working tree clean.</p>
         ) : (
           diff.files.map((f) => (
-            <details key={f.path} className="border-b border-zinc-900" open>
-              <summary className="cursor-pointer px-3 py-2 text-xs text-zinc-300 hover:bg-zinc-900">
-                <span className="mr-2 font-mono text-[10px] text-amber-400">
+            <details
+              key={f.path}
+              className="border-b border-border-subtle"
+              open
+            >
+              <summary className="cursor-pointer px-3 py-2 text-xs text-fg-secondary hover:bg-surface-overlay">
+                <span className="mr-2 font-mono text-micro text-status-exited">
                   {f.status || "M"}
                 </span>
                 {f.path}
               </summary>
-              <pre className="overflow-x-auto bg-black/40 px-3 py-2 font-mono text-[11px] leading-relaxed">
+              <pre className="overflow-x-auto bg-surface-raised px-3 py-2 font-mono text-caption leading-relaxed">
                 {f.patch.split("\n").map((line, i) => {
-                  let color = "text-zinc-400";
+                  let color = "text-fg-secondary";
                   if (line.startsWith("+") && !line.startsWith("+++"))
-                    color = "text-emerald-400";
+                    color = "text-status-running";
                   else if (line.startsWith("-") && !line.startsWith("---"))
-                    color = "text-red-400";
-                  else if (line.startsWith("@@")) color = "text-sky-400";
+                    color = "text-status-error";
+                  else if (line.startsWith("@@")) color = "text-accent-hover";
                   return (
                     <div key={i} className={color}>
                       {line || " "}
@@ -99,9 +88,9 @@ export function DiffPanel() {
         )}
       </div>
 
-      <div className="border-t border-zinc-800 px-3 py-2 text-[10px] text-zinc-600">
+      <div className="border-t border-border-subtle px-3 py-2 text-micro text-faint">
         Tip:{" "}
-        <code className="text-zinc-400">
+        <code className="text-fg-secondary">
           gh pr create --head {diff.branch}
         </code>
       </div>

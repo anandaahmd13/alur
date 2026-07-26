@@ -6,6 +6,9 @@ import { openPath } from "@tauri-apps/plugin-opener";
 import { api } from "../lib/api";
 import type { PtyDataEvent, Workspace } from "../lib/types";
 import { useAppStore } from "../stores/appStore";
+import { Button, Select, StatusDot, statusLabel } from "./ui";
+import { cn } from "../lib/cn";
+import { token } from "../lib/token";
 
 function decodeBase64(b64: string): string {
   const bin = atob(b64);
@@ -44,11 +47,13 @@ export function TerminalPane({ workspace, active, onFocus }: Props) {
       cursorBlink: true,
       fontSize: 13,
       fontFamily: 'Cascadia Code, Consolas, "Courier New", monospace',
+      // xterm takes JS options, not classes — read the same @theme tokens so
+      // the terminal can't drift from the app surface (design.md §13.1).
       theme: {
-        background: "#09090b",
-        foreground: "#e4e4e7",
-        cursor: "#a1a1aa",
-        selectionBackground: "#3f3f46",
+        background: token("--color-surface", "#09090b"),
+        foreground: token("--color-fg", "#f4f4f5"),
+        cursor: token("--color-fg-secondary", "#a1a1aa"),
+        selectionBackground: token("--color-surface-active", "#3f3f46"),
       },
       allowProposedApi: true,
       scrollback: 5000,
@@ -155,45 +160,41 @@ export function TerminalPane({ workspace, active, onFocus }: Props) {
     }
   };
 
-  const statusColor =
-    workspace.status === "running"
-      ? "bg-emerald-400"
-      : workspace.status === "error"
-        ? "bg-red-400"
-        : workspace.status === "exited"
-          ? "bg-amber-400"
-          : "bg-zinc-500";
-
-  const statusLabel =
-    workspace.status === "running"
-      ? "running"
-      : workspace.status === "error"
-        ? "error"
-        : workspace.status === "exited"
-          ? "exited"
-          : "idle";
+  const label = statusLabel(workspace.status);
 
   return (
     <div
-      className={`flex min-h-0 min-w-0 flex-col overflow-hidden rounded-lg border ${
-        active ? "border-sky-500/70" : "border-zinc-800"
-      } bg-zinc-950`}
+      className={cn(
+        "flex min-h-0 min-w-0 flex-col overflow-hidden rounded-xl border bg-surface shadow-lg shadow-black/40",
+        active
+          ? "border-accent/50 ring-1 ring-accent/25"
+          : "border-border-subtle",
+      )}
       onMouseDown={onFocus}
     >
-      <div className="flex items-center gap-2 border-b border-zinc-800 px-2 py-1.5 text-xs">
-        <span
-          className={`h-2 w-2 shrink-0 rounded-full ${statusColor}`}
-          title={statusLabel}
-        />
-        <span className="font-medium text-zinc-200">{workspace.name}</span>
-        <span className="truncate text-zinc-500">{workspace.branch}</span>
-        <span className="hidden text-[10px] uppercase tracking-wide text-zinc-600 sm:inline">
-          {statusLabel}
+      <div
+        className={cn(
+          "flex items-center gap-2 border-b border-border-subtle px-2.5 py-2 text-xs",
+          active ? "bg-surface-overlay" : "bg-surface-raised",
+        )}
+      >
+        <StatusDot status={workspace.status} size="md" />
+        <span className="shrink-0 font-medium tracking-tight text-fg">
+          {workspace.name}
+        </span>
+        <span className="truncate font-mono text-micro text-muted">
+          {workspace.branch}
+        </span>
+        <span className="hidden rounded-full border border-border px-1.5 py-px text-micro uppercase tracking-wide text-muted sm:inline">
+          {label}
         </span>
         <div className="ml-auto flex items-center gap-1">
-          <select
-            className="rounded border border-zinc-700 bg-zinc-900 px-1.5 py-0.5 text-[11px] text-zinc-300"
+          <Select
+            compact
+            raised
+            text="caption"
             value={workspace.role ?? "builder"}
+            aria-label={`${workspace.name} role`}
             onChange={(e) =>
               void setRole(
                 workspace.id,
@@ -209,11 +210,14 @@ export function TerminalPane({ workspace, active, onFocus }: Props) {
             <option value="reviewer">reviewer</option>
             <option value="scout">scout</option>
             <option value="coordinator">coord</option>
-          </select>
-          <select
-            className="rounded border border-zinc-700 bg-zinc-900 px-1.5 py-0.5 text-[11px] text-zinc-300"
+          </Select>
+          <Select
+            compact
+            raised
+            text="caption"
             value={workspace.agentType}
             disabled={workspace.status === "running"}
+            aria-label={`${workspace.name} agent`}
             onChange={(e) =>
               void setAgent(
                 workspace.id,
@@ -224,42 +228,50 @@ export function TerminalPane({ workspace, active, onFocus }: Props) {
             <option value="opencode">OpenCode</option>
             <option value="claude">Claude</option>
             <option value="codex">Codex</option>
-          </select>
+          </Select>
           {workspace.status === "running" ? (
-            <button
-              className="rounded bg-zinc-800 px-2 py-0.5 hover:bg-zinc-700"
+            <Button
+              variant="secondary"
+              size="sm"
               onClick={() => void handleStop()}
             >
               Stop
-            </button>
+            </Button>
           ) : (
-            <button
-              className="rounded bg-sky-600 px-2 py-0.5 text-white hover:bg-sky-500"
+            <Button
+              variant="primary"
+              size="sm"
               onClick={() => void handleStart()}
             >
               Start
-            </button>
+            </Button>
           )}
-          <button
-            className="rounded bg-zinc-800 px-2 py-0.5 hover:bg-zinc-700"
+          <Button
+            variant="secondary"
+            size="sm"
             onClick={() => void loadDiff(workspace.id)}
           >
             Diff
-          </button>
-          <button
-            className="rounded bg-zinc-800 px-2 py-0.5 hover:bg-zinc-700"
+          </Button>
+          <Button
+            variant="secondary"
+            size="sm"
             title="Open worktree folder"
             onClick={() => void handleOpenFolder()}
           >
             Folder
-          </button>
+          </Button>
         </div>
       </div>
       {workspace.lastError && (
-        <div className="border-b border-red-900/50 bg-red-950/40 px-2 py-1 text-[11px] text-red-300">
+        <div
+          className="border-b border-status-error/25 bg-status-error/10 px-2.5 py-1.5 text-caption text-status-error"
+          role="alert"
+        >
           {workspace.lastError}
         </div>
       )}
+      {/* xterm host — no transitions, ever */}
       <div ref={containerRef} className="min-h-0 flex-1" />
     </div>
   );

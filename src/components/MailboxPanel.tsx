@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import { useAppStore } from "../stores/appStore";
+import { Button, PanelHeader, Select, Textarea } from "./ui";
 
 export function MailboxPanel() {
   const showMailbox = useAppStore((s) => s.showMailbox);
@@ -30,37 +31,29 @@ export function MailboxPanel() {
   };
 
   return (
-    <div className="flex w-[380px] shrink-0 flex-col border-l border-zinc-800 bg-zinc-950">
-      <div className="flex items-center gap-2 border-b border-zinc-800 px-3 py-2">
-        <div className="min-w-0 flex-1">
-          <div className="text-sm font-medium text-zinc-100">Mailbox</div>
-          <div className="text-[11px] text-zinc-500">agent messages · Phase 3</div>
-        </div>
-        <button
-          className="rounded bg-zinc-800 px-2 py-1 text-xs hover:bg-zinc-700"
-          onClick={() => void loadMessages()}
-        >
+    <div className="flex w-[380px] shrink-0 flex-col border-l border-border-subtle bg-surface-raised/60 backdrop-blur-xl">
+      <PanelHeader title="Mailbox" subtitle="agent messages · Phase 3">
+        <Button size="sm" onClick={() => void loadMessages()}>
           Refresh
-        </button>
-        <button
-          className="rounded bg-zinc-800 px-2 py-1 text-xs hover:bg-zinc-700"
-          onClick={() => setShowMailbox(false)}
-        >
+        </Button>
+        <Button size="sm" onClick={() => setShowMailbox(false)}>
           Close
-        </button>
-      </div>
+        </Button>
+      </PanelHeader>
 
       {!activeProjectId || !selectedWorkspaceId ? (
-        <p className="p-3 text-xs text-zinc-600">
+        <p className="p-3 text-xs text-faint">
           Select a project and workspace to send messages.
         </p>
       ) : (
         <>
-          <div className="space-y-2 border-b border-zinc-800 p-3">
-            <select
-              className="w-full rounded border border-zinc-700 bg-zinc-900 px-2 py-1.5 text-xs"
+          <div className="space-y-2.5 border-b border-border-subtle p-4">
+            <Select
+              raised
+              className="w-full"
               value={toId}
               onChange={(e) => setToId(e.target.value)}
+              aria-label="Message recipient"
             >
               <option value="">Broadcast (all)</option>
               {projectWs
@@ -70,15 +63,20 @@ export function MailboxPanel() {
                     {w.name} ({w.role})
                   </option>
                 ))}
-            </select>
-            <textarea
+            </Select>
+            <Textarea
+              raised
+              className="w-full"
               value={content}
               onChange={(e) => setContent(e.target.value)}
               placeholder="Message content"
               rows={3}
-              className="w-full resize-none rounded border border-zinc-700 bg-zinc-900 px-2 py-1.5 text-xs outline-none focus:border-sky-600"
+              aria-label="Message content"
             />
-            <button
+            <Button
+              variant="primary"
+              size="md"
+              className="w-full"
               disabled={!content.trim()}
               onClick={() => {
                 void sendMessage({
@@ -87,36 +85,37 @@ export function MailboxPanel() {
                 });
                 setContent("");
               }}
-              className="w-full rounded bg-sky-600 px-2 py-1.5 text-xs font-medium text-white hover:bg-sky-500 disabled:opacity-40"
             >
               Send
-            </button>
+            </Button>
           </div>
 
           <div className="min-h-0 flex-1 overflow-y-auto">
             {messages.length === 0 ? (
-              <p className="p-3 text-xs text-zinc-600">No messages.</p>
+              <p className="p-3 text-xs text-faint">No messages.</p>
             ) : (
-              <ul className="divide-y divide-zinc-900">
+              <ul className="divide-y divide-border-subtle">
                 {messages.map((m) => (
                   <li
                     key={m.id}
-                    className={`p-3 text-xs ${m.read ? "opacity-70" : ""}`}
+                    className={`p-4 text-xs ${m.read ? "opacity-70" : ""}`}
                   >
-                    <div className="flex items-center gap-2 text-[10px] text-zinc-500">
+                    <div className="flex items-center gap-2 text-micro text-muted">
                       <span>
                         {nameOf(m.fromWorkspaceId)} → {nameOf(m.toWorkspaceId)}
                       </span>
                       {!m.read && (
-                        <button
-                          className="ml-auto text-sky-400 hover:underline"
+                        <Button
+                          variant="ghost"
+                          size="xs"
+                          className="ml-auto text-accent-hover"
                           onClick={() => void markMessageRead(m.id)}
                         >
                           mark read
-                        </button>
+                        </Button>
                       )}
                     </div>
-                    <p className="mt-1 whitespace-pre-wrap text-zinc-300">
+                    <p className="mt-1 whitespace-pre-wrap text-fg-secondary">
                       {m.content}
                     </p>
                   </li>

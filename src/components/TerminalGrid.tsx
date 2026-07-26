@@ -14,18 +14,22 @@ export function TerminalGrid() {
 
   if (!activeProjectId) {
     return (
-      <div className="flex flex-1 items-center justify-center text-sm text-zinc-500">
-        Open a git repository to begin.
+      <div className="flex flex-1 flex-col items-center justify-center gap-1.5">
+        <p className="text-sm font-medium text-fg-secondary">No project open</p>
+        <p className="text-xs text-faint">Open a git repository to begin.</p>
       </div>
     );
   }
 
   if (panes.length === 0) {
     return (
-      <div className="flex flex-1 flex-col items-center justify-center gap-2 text-sm text-zinc-500">
-        <p>No workspaces yet.</p>
-        <p className="text-xs text-zinc-600">
-          Create one from the sidebar — each gets its own git worktree + branch.
+      <div className="flex flex-1 flex-col items-center justify-center gap-1.5">
+        <p className="text-sm font-medium text-fg-secondary">
+          No workspaces yet
+        </p>
+        <p className="max-w-xs text-center text-xs leading-relaxed text-faint">
+          Create one from the sidebar — each gets its own git worktree and
+          branch.
         </p>
       </div>
     );
@@ -33,7 +37,7 @@ export function TerminalGrid() {
 
   return (
     <div
-      className="grid min-h-0 flex-1 gap-2 p-2"
+      className="grid min-h-0 flex-1 gap-2.5 p-2.5"
       style={{
         gridTemplateColumns: `repeat(${Math.min(gridCols, panes.length)}, minmax(0, 1fr))`,
         gridAutoRows: "minmax(0, 1fr)",

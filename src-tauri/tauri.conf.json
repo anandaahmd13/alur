@@ -16,7 +16,13 @@
         "width": 1400,
         "height": 900,
         "minWidth": 900,
-        "minHeight": 600
+        "minHeight": 600,
+        "center": true,
+        "theme": "Dark",
+        "transparent": true,
+        "windowEffects": {
+          "effects": ["micaDark"]
+        }
       }
     ],
     "security": {

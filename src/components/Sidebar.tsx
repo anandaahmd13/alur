@@ -1,6 +1,44 @@
-import { useEffect } from "react";
-import { open } from "@tauri-apps/plugin-dialog";
+import { useEffect, type ReactNode } from "react";
+import { ask, open } from "@tauri-apps/plugin-dialog";
+import { Button, Input, Select, StatusDot } from "./ui";
+import { cn } from "../lib/cn";
 import { useAppStore } from "../stores/appStore";
+
+function Section({
+  label,
+  children,
+  className,
+}: {
+  label?: string;
+  children: ReactNode;
+  className?: string;
+}) {
+  return (
+    <div className={cn("border-b border-border-subtle px-4 py-3.5", className)}>
+      {label && (
+        <div className="mb-2 text-micro font-semibold uppercase tracking-[0.09em] text-muted">
+          {label}
+        </div>
+      )}
+      {children}
+    </div>
+  );
+}
+
+function Pill({ ok, children }: { ok: boolean; children: ReactNode }) {
+  return (
+    <span
+      className={cn(
+        "rounded-full px-1.5 py-px text-micro font-medium",
+        ok
+          ? "bg-status-running/10 text-status-running"
+          : "bg-surface-overlay text-muted",
+      )}
+    >
+      {children}
+    </span>
+  );
+}
 
 export function Sidebar() {
   const projects = useAppStore((s) => s.projects);
@@ -46,186 +84,229 @@ export function Sidebar() {
     }
   };
 
+  const handleDelete = async (id: string, name: string) => {
+    const confirmed = await ask(
+      `Delete workspace "${name}"? This removes the git worktree and force-deletes its branch.`,
+      {
+        title: "Delete workspace",
+        kind: "warning",
+        okLabel: "Delete",
+        cancelLabel: "Cancel",
+      },
+    );
+    if (confirmed) {
+      await deleteWorkspace(id);
+    }
+  };
+
   return (
-    <aside className="flex w-64 shrink-0 flex-col border-r border-zinc-800 bg-zinc-900/80">
-      <div className="flex items-center justify-between border-b border-zinc-800 px-3 py-3">
-        <div>
-          <div className="text-sm font-semibold tracking-wide text-zinc-100">
-            Alur
+    <aside className="flex w-72 shrink-0 flex-col border-r border-border-subtle bg-surface-raised/70 backdrop-blur-xl">
+      <div className="flex items-center justify-between border-b border-border-subtle px-4 py-4">
+        <div className="flex items-center gap-2">
+          <span
+            className="h-5 w-1 rounded-full bg-accent"
+            aria-hidden="true"
+          />
+          <div>
+            <div className="text-sm font-semibold tracking-tight text-fg">
+              Alur
+            </div>
+            <div className="text-micro tracking-wide text-muted">
+              multi-agent shell
+            </div>
           </div>
-          <div className="text-[11px] text-zinc-500">multi-agent shell</div>
         </div>
-        <button
-          onClick={() => void handleOpen()}
-          className="rounded-md bg-sky-600 px-2 py-1 text-xs font-medium text-white hover:bg-sky-500"
-        >
+        <Button variant="primary" size="sm" onClick={() => void handleOpen()}>
           Open
-        </button>
+        </Button>
       </div>
 
-      <div className="border-b border-zinc-800 px-3 py-2">
-        <div className="mb-1 text-[10px] font-semibold uppercase tracking-wider text-zinc-500">
-          Project
-        </div>
+      <Section label="Project">
         {projects.length === 0 ? (
-          <p className="text-xs text-zinc-500">Open a git repo to start.</p>
+          <p className="text-xs text-muted">Open a git repo to start.</p>
         ) : (
-          <select
-            className="w-full rounded border border-zinc-700 bg-zinc-950 px-2 py-1.5 text-xs"
+          <Select
+            raised
+            className="w-full"
             value={activeProjectId ?? ""}
             onChange={(e) => void selectProject(e.target.value)}
+            aria-label="Active project"
           >
             {projects.map((p) => (
               <option key={p.id} value={p.id}>
                 {p.name}
               </option>
             ))}
-          </select>
+          </Select>
         )}
         {activeProject && (
-          <p className="mt-1 truncate text-[10px] text-zinc-600" title={activeProject.repoPath}>
+          <p
+            className="mt-1.5 truncate font-mono text-micro text-faint"
+            title={activeProject.repoPath}
+          >
             {activeProject.repoPath}
           </p>
         )}
-      </div>
+      </Section>
 
-      <div className="border-b border-zinc-800 px-3 py-2">
-        <div className="mb-1 text-[10px] font-semibold uppercase tracking-wider text-zinc-500">
-          Agents
-        </div>
-        <div className="space-y-1">
+      <Section label="Agents">
+        <div className="space-y-1.5">
           {agents.map((a) => (
             <div
               key={a.agentType}
               className="flex items-center justify-between text-xs"
             >
-              <span className="capitalize text-zinc-300">{a.agentType}</span>
-              <span
-                className={
-                  a.available ? "text-emerald-400" : "text-zinc-600"
-                }
-              >
-                {a.available ? "ready" : "missing"}
+              <span className="capitalize text-fg-secondary">
+                {a.agentType}
               </span>
+              <Pill ok={a.available}>{a.available ? "ready" : "missing"}</Pill>
             </div>
           ))}
         </div>
-      </div>
+      </Section>
 
-      <div className="border-b border-zinc-800 px-3 py-2">
-        <div className="mb-1 text-[10px] font-semibold uppercase tracking-wider text-zinc-500">
-          MCP
-        </div>
+      <Section label="MCP">
         <div className="flex items-center justify-between text-xs">
-          <span className="text-zinc-300">alur server</span>
+          <span className="text-fg-secondary">alur server</span>
           <span
-            className={
-              mcpStatus?.ready ? "text-emerald-400" : "text-amber-400"
-            }
+            className={cn(
+              "rounded-full px-1.5 py-px text-micro font-medium",
+              mcpStatus?.ready
+                ? "bg-status-running/10 text-status-running"
+                : "bg-status-exited/10 text-status-exited",
+            )}
             title={mcpStatus?.message ?? mcpStatus?.entry ?? ""}
           >
             {mcpStatus?.ready ? "ready" : "build needed"}
           </span>
         </div>
         {selectedWorkspaceId && (
-          <button
-            className="mt-1 w-full rounded bg-zinc-800 px-2 py-1 text-[11px] text-zinc-300 hover:bg-zinc-700"
+          <Button
+            size="sm"
+            text="caption"
+            data-no-press
+            className="mt-2 w-full"
             onClick={() => void registerWorkspaceMcp(selectedWorkspaceId)}
           >
             Re-register MCP for workspace
-          </button>
+          </Button>
         )}
-      </div>
+      </Section>
 
-      <div className="flex items-center gap-1 border-b border-zinc-800 px-3 py-2">
-        <span className="text-[10px] font-semibold uppercase tracking-wider text-zinc-500">
+      <Section className="flex items-center justify-between">
+        <span className="text-micro font-semibold uppercase tracking-[0.09em] text-muted">
           Grid
         </span>
-        {([1, 2, 3] as const).map((n) => (
-          <button
-            key={n}
-            onClick={() => setGridCols(n)}
-            className={`ml-auto rounded px-2 py-0.5 text-xs first:ml-2 ${
-              gridCols === n
-                ? "bg-zinc-100 text-zinc-900"
-                : "bg-zinc-800 text-zinc-400 hover:bg-zinc-700"
-            }`}
-          >
-            {n}
-          </button>
-        ))}
-      </div>
+        <div
+          className="flex items-center gap-0.5 rounded-md bg-surface p-0.5 ring-1 ring-inset ring-border-subtle"
+          role="group"
+          aria-label="Terminal grid columns"
+        >
+          {([1, 2, 3] as const).map((n) => (
+            <Button
+              key={n}
+              size="xs"
+              text="xs"
+              variant={gridCols === n ? "toggleOn" : "toggle"}
+              className="w-6"
+              aria-pressed={gridCols === n}
+              aria-label={`${n} column${n > 1 ? "s" : ""}`}
+              onClick={() => setGridCols(n)}
+            >
+              {n}
+            </Button>
+          ))}
+        </div>
+      </Section>
 
-      <div className="min-h-0 flex-1 overflow-y-auto px-2 py-2">
-        <div className="mb-2 px-1 text-[10px] font-semibold uppercase tracking-wider text-zinc-500">
-          Workspaces
+      <div className="min-h-0 flex-1 overflow-y-auto px-2 py-2.5">
+        <div className="mb-2 flex items-center justify-between px-1">
+          <span className="text-micro font-semibold uppercase tracking-[0.09em] text-muted">
+            Workspaces
+          </span>
+          {projectWorkspaces.length > 0 && (
+            <span className="text-micro tabular-nums text-faint">
+              {projectWorkspaces.length}
+            </span>
+          )}
         </div>
         {projectWorkspaces.length === 0 ? (
-          <p className="px-1 text-xs text-zinc-600">No workspaces yet.</p>
+          <p className="px-1 text-xs leading-relaxed text-faint">
+            No workspaces yet.
+          </p>
         ) : (
-          <ul className="space-y-1">
-            {projectWorkspaces.map((w) => (
-              <li key={w.id}>
-                <button
-                  onClick={() => selectWorkspace(w.id)}
-                  className={`group flex w-full items-start gap-2 rounded-md px-2 py-1.5 text-left text-xs ${
-                    selectedWorkspaceId === w.id
-                      ? "bg-zinc-800 text-zinc-100"
-                      : "text-zinc-400 hover:bg-zinc-800/60 hover:text-zinc-200"
-                  }`}
-                >
-                  <span
-                    className={`mt-1 h-1.5 w-1.5 shrink-0 rounded-full ${
-                      w.status === "running"
-                        ? "bg-emerald-400"
-                        : w.status === "error"
-                          ? "bg-red-400"
-                          : "bg-zinc-600"
-                    }`}
-                  />
-                  <span className="min-w-0 flex-1">
-                    <span className="block truncate font-medium">{w.name}</span>
-                    <span className="block truncate text-[10px] text-zinc-600">
-                      {w.branch} · {w.agentType} · {w.role ?? "builder"}
-                    </span>
-                  </span>
-                  <span className="hidden gap-1 group-hover:flex">
-                    <span
-                      role="button"
-                      className="text-zinc-500 hover:text-amber-400"
-                      onClick={(e) => {
-                        e.stopPropagation();
-                        void archiveWorkspace(w.id);
-                      }}
-                      title="Archive"
+          <ul className="space-y-0.5">
+            {projectWorkspaces.map((w) => {
+              const selected = selectedWorkspaceId === w.id;
+              return (
+                <li key={w.id}>
+                  <div
+                    className={cn(
+                      "group relative flex w-full items-start gap-1 rounded-md text-xs",
+                      selected
+                        ? "bg-surface-overlay text-fg"
+                        : "text-fg-secondary hover:bg-surface-overlay/60 hover:text-fg",
+                    )}
+                  >
+                    {selected && (
+                      <span
+                        className="absolute bottom-1.5 left-0 top-1.5 w-0.5 rounded-full bg-accent-hover"
+                        aria-hidden="true"
+                      />
+                    )}
+                    <button
+                      type="button"
+                      onClick={() => selectWorkspace(w.id)}
+                      data-no-press
+                      className="flex min-w-0 flex-1 items-start gap-2.5 rounded-lg px-2.5 py-2.5 text-left outline-none focus-visible:ring-1 focus-visible:ring-focus-ring"
+                      aria-current={selected ? "true" : undefined}
                     >
-                      ⌄
-                    </span>
-                    <span
-                      role="button"
-                      className="text-zinc-500 hover:text-red-400"
-                      onClick={(e) => {
-                        e.stopPropagation();
-                        if (confirm(`Delete workspace "${w.name}"?`)) {
-                          void deleteWorkspace(w.id);
-                        }
-                      }}
-                      title="Delete"
-                    >
-                      ×
-                    </span>
-                  </span>
-                </button>
-              </li>
-            ))}
+                      <StatusDot status={w.status} className="mt-1" />
+                      <span className="min-w-0 flex-1">
+                        <span className="block truncate font-medium">
+                          {w.name}
+                        </span>
+                        <span className="mt-0.5 block truncate text-micro text-muted">
+                          {w.agentType} · {w.role ?? "builder"}
+                        </span>
+                      </span>
+                    </button>
+                    <div className="flex shrink-0 items-center gap-0.5 pr-1 pt-1.5 opacity-0 group-hover:opacity-100 group-focus-within:opacity-100">
+                      <Button
+                        variant="ghost"
+                        size="xs"
+                        className="px-1 hover:text-status-exited"
+                        aria-label={`Archive ${w.name}`}
+                        title="Archive"
+                        onClick={() => void archiveWorkspace(w.id)}
+                      >
+                        ⌄
+                      </Button>
+                      <Button
+                        variant="danger"
+                        size="xs"
+                        className="px-1"
+                        aria-label={`Delete ${w.name}`}
+                        title="Delete"
+                        onClick={() => void handleDelete(w.id, w.name)}
+                      >
+                        ×
+                      </Button>
+                    </div>
+                  </div>
+                </li>
+              );
+            })}
           </ul>
         )}
       </div>
 
-      <div className="border-t border-zinc-800 p-2 space-y-1">
+      <div className="space-y-1.5 border-t border-border-subtle p-2.5">
         {selectedWorkspaceId && (
-          <select
-            className="w-full rounded border border-zinc-700 bg-zinc-950 px-2 py-1 text-[11px]"
+          <Select
+            raised
+            text="caption"
+            className="w-full"
             value={
               projectWorkspaces.find((w) => w.id === selectedWorkspaceId)
                 ?.role ?? "builder"
@@ -240,12 +321,13 @@ export function Sidebar() {
                   | "coordinator",
               )
             }
+            aria-label="Workspace role"
           >
             <option value="builder">Role: builder</option>
             <option value="reviewer">Role: reviewer</option>
             <option value="scout">Role: scout</option>
             <option value="coordinator">Role: coordinator</option>
-          </select>
+          </Select>
         )}
         <form
           className="flex gap-1"
@@ -254,14 +336,18 @@ export function Sidebar() {
             void createWorkspace();
           }}
         >
-          <input
+          <Input
+            raised
             value={createName}
             onChange={(e) => setCreateName(e.target.value)}
             disabled={!activeProjectId || loading}
             placeholder="New workspace"
-            className="min-w-0 flex-1 rounded border border-zinc-700 bg-zinc-950 px-2 py-1.5 text-xs outline-none focus:border-sky-600"
+            className="min-w-0 flex-1"
+            aria-label="New workspace name"
           />
-          <select
+          <Select
+            raised
+            text="micro"
             value={createRole}
             onChange={(e) =>
               setCreateRole(
@@ -272,21 +358,24 @@ export function Sidebar() {
                   | "coordinator",
               )
             }
-            className="rounded border border-zinc-700 bg-zinc-950 px-1 text-[10px]"
+            className="px-1"
             title="Role"
+            aria-label="New workspace role"
           >
             <option value="builder">B</option>
             <option value="reviewer">R</option>
             <option value="scout">S</option>
             <option value="coordinator">C</option>
-          </select>
-          <button
+          </Select>
+          <Button
             type="submit"
+            variant="primary"
+            size="md"
             disabled={!activeProjectId || !createName.trim() || loading}
-            className="rounded bg-zinc-100 px-2 py-1.5 text-xs font-medium text-zinc-900 disabled:opacity-40"
+            aria-label="Create workspace"
           >
             +
-          </button>
+          </Button>
         </form>
       </div>
     </aside>

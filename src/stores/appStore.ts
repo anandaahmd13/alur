@@ -14,11 +14,17 @@ import type {
   WorkspaceRole,
 } from "../lib/types";
 
+export type NoticeTone = "error" | "success" | "info";
+
+export interface Notice {
+  tone: NoticeTone;
+  message: string;
+}
+
 interface UiState {
   loading: boolean;
-  error: string | null;
+  notice: Notice | null;
   selectedWorkspaceId: string | null;
-  showArchived: boolean;
   showDiff: boolean;
   showTasks: boolean;
   showKnowledge: boolean;
@@ -31,7 +37,6 @@ interface UiState {
   createName: string;
   createRole: WorkspaceRole;
   gridCols: 1 | 2 | 3;
-  sharedDbPath: string | null;
   mcpStatus: McpServerStatus | null;
 }
 
@@ -55,7 +60,9 @@ interface AppStore extends AppState, UiState {
   setCreateName: (name: string) => void;
   setCreateRole: (role: WorkspaceRole) => void;
   setGridCols: (cols: 1 | 2 | 3) => void;
+  /** @deprecated Prefer setNotice — kept as error shortcut for call sites */
   setError: (error: string | null) => void;
+  setNotice: (notice: Notice | null) => void;
   applyWorkspace: (workspace: Workspace) => void;
   onSessionExit: (
     sessionId: string,
@@ -92,12 +99,15 @@ const emptyState: AppState = {
   activeProjectId: null,
 };
 
+function asError(e: unknown): Notice {
+  return { tone: "error", message: String(e) };
+}
+
 export const useAppStore = create<AppStore>((set, get) => ({
   ...emptyState,
   loading: false,
-  error: null,
+  notice: null,
   selectedWorkspaceId: null,
-  showArchived: false,
   showDiff: false,
   showTasks: false,
   showKnowledge: false,
@@ -110,10 +120,11 @@ export const useAppStore = create<AppStore>((set, get) => ({
   createName: "",
   createRole: "builder",
   gridCols: 2,
-  sharedDbPath: null,
   mcpStatus: null,
 
-  setError: (error) => set({ error }),
+  setNotice: (notice) => set({ notice }),
+  setError: (error) =>
+    set({ notice: error ? { tone: "error", message: error } : null }),
   setCreateName: (createName) => set({ createName }),
   setCreateRole: (createRole) => set({ createRole }),
   setGridCols: (gridCols) => set({ gridCols }),
@@ -131,12 +142,11 @@ export const useAppStore = create<AppStore>((set, get) => ({
     })),
 
   refresh: async () => {
-    set({ loading: true, error: null });
+    set({ loading: true, notice: null });
     try {
-      const [state, agents, sharedDbPath] = await Promise.all([
+      const [state, agents] = await Promise.all([
         api.getAppState(),
         api.listAgentBinaries(),
-        api.getSharedDbPath().catch(() => null),
       ]);
       const selected =
         get().selectedWorkspaceId &&
@@ -148,7 +158,6 @@ export const useAppStore = create<AppStore>((set, get) => ({
       set({
         ...state,
         agents,
-        sharedDbPath,
         selectedWorkspaceId: selected,
         loading: false,
       });
@@ -158,17 +167,17 @@ export const useAppStore = create<AppStore>((set, get) => ({
         void get().loadMessages();
       }
     } catch (e) {
-      set({ loading: false, error: String(e) });
+      set({ loading: false, notice: asError(e) });
     }
   },
 
   openProjectPath: async (path) => {
-    set({ loading: true, error: null });
+    set({ loading: true, notice: null });
     try {
       await api.openProject(path);
       await get().refresh();
     } catch (e) {
-      set({ loading: false, error: String(e) });
+      set({ loading: false, notice: asError(e) });
     }
   },
 
@@ -180,7 +189,7 @@ export const useAppStore = create<AppStore>((set, get) => ({
   createWorkspace: async () => {
     const { activeProjectId, createName, createRole } = get();
     if (!activeProjectId || !createName.trim()) return;
-    set({ loading: true, error: null });
+    set({ loading: true, notice: null });
     try {
       const ws = await api.createWorkspace({
         projectId: activeProjectId,
@@ -190,7 +199,7 @@ export const useAppStore = create<AppStore>((set, get) => ({
       set({ createName: "", selectedWorkspaceId: ws.id });
       await get().refresh();
     } catch (e) {
-      set({ loading: false, error: String(e) });
+      set({ loading: false, notice: asError(e) });
     }
   },
 
@@ -229,7 +238,7 @@ export const useAppStore = create<AppStore>((set, get) => ({
   },
 
   loadDiff: async (workspaceId) => {
-    set({ error: null });
+    set({ notice: null });
     try {
       const diff = await api.getWorkspaceDiff(workspaceId);
       set({
@@ -241,7 +250,7 @@ export const useAppStore = create<AppStore>((set, get) => ({
         selectedWorkspaceId: workspaceId,
       });
     } catch (e) {
-      set({ error: String(e) });
+      set({ notice: asError(e) });
     }
   },
 
@@ -260,7 +269,7 @@ export const useAppStore = create<AppStore>((set, get) => ({
       const tasks = await api.listTasks(projectId);
       set({ tasks });
     } catch (e) {
-      set({ error: String(e) });
+      set({ notice: asError(e) });
     }
   },
 
@@ -271,7 +280,7 @@ export const useAppStore = create<AppStore>((set, get) => ({
       await api.createTask({ projectId, ...args });
       await get().loadTasks();
     } catch (e) {
-      set({ error: String(e) });
+      set({ notice: asError(e) });
     }
   },
 
@@ -280,7 +289,7 @@ export const useAppStore = create<AppStore>((set, get) => ({
       await api.updateTask({ id, status });
       await get().loadTasks();
     } catch (e) {
-      set({ error: String(e) });
+      set({ notice: asError(e) });
     }
   },
 
@@ -293,7 +302,7 @@ export const useAppStore = create<AppStore>((set, get) => ({
       });
       await get().loadTasks();
     } catch (e) {
-      set({ error: String(e) });
+      set({ notice: asError(e) });
     }
   },
 
@@ -307,7 +316,7 @@ export const useAppStore = create<AppStore>((set, get) => ({
       const knowledge = await api.listKnowledge(projectId);
       set({ knowledge });
     } catch (e) {
-      set({ error: String(e) });
+      set({ notice: asError(e) });
     }
   },
 
@@ -318,7 +327,7 @@ export const useAppStore = create<AppStore>((set, get) => ({
       await api.upsertKnowledge(projectId, key, content);
       await get().loadKnowledge();
     } catch (e) {
-      set({ error: String(e) });
+      set({ notice: asError(e) });
     }
   },
 
@@ -343,7 +352,7 @@ export const useAppStore = create<AppStore>((set, get) => ({
       await api.registerWorkspaceMcp(workspaceId);
       await get().loadMcpStatus();
     } catch (e) {
-      set({ error: String(e) });
+      set({ notice: asError(e) });
     }
   },
 
@@ -357,7 +366,7 @@ export const useAppStore = create<AppStore>((set, get) => ({
       const messages = await api.listMessages(projectId);
       set({ messages });
     } catch (e) {
-      set({ error: String(e) });
+      set({ notice: asError(e) });
     }
   },
 
@@ -365,7 +374,9 @@ export const useAppStore = create<AppStore>((set, get) => ({
     const projectId = get().activeProjectId;
     const from = get().selectedWorkspaceId;
     if (!projectId || !from) {
-      set({ error: "Select a workspace first" });
+      set({
+        notice: { tone: "error", message: "Select a workspace first" },
+      });
       return;
     }
     try {
@@ -377,7 +388,7 @@ export const useAppStore = create<AppStore>((set, get) => ({
       });
       await get().loadMessages();
     } catch (e) {
-      set({ error: String(e) });
+      set({ notice: asError(e) });
     }
   },
 
@@ -386,7 +397,7 @@ export const useAppStore = create<AppStore>((set, get) => ({
       await api.markMessageRead(messageId);
       await get().loadMessages();
     } catch (e) {
-      set({ error: String(e) });
+      set({ notice: asError(e) });
     }
   },
 
@@ -397,20 +408,27 @@ export const useAppStore = create<AppStore>((set, get) => ({
       const result = await api.dispatchTasks(projectId);
       await get().loadTasks();
       await get().loadMessages();
-      set({ error: null });
-      // surface result in error banner area as info via temporary message
       if (result.message) {
-        set({ error: result.message });
+        set({
+          notice: { tone: "success", message: result.message },
+        });
+      } else {
+        set({ notice: null });
       }
     } catch (e) {
-      set({ error: String(e) });
+      set({ notice: asError(e) });
     }
   },
 
   submitForReview: async (taskId) => {
     const from = get().selectedWorkspaceId;
     if (!from) {
-      set({ error: "Select the builder workspace first" });
+      set({
+        notice: {
+          tone: "error",
+          message: "Select the builder workspace first",
+        },
+      });
       return;
     }
     try {
@@ -418,7 +436,7 @@ export const useAppStore = create<AppStore>((set, get) => ({
       await get().loadTasks();
       await get().loadMessages();
     } catch (e) {
-      set({ error: String(e) });
+      set({ notice: asError(e) });
     }
   },
 
@@ -427,9 +445,14 @@ export const useAppStore = create<AppStore>((set, get) => ({
       const result = await api.approveAndMerge(workspaceId, taskId);
       await get().loadTasks();
       await get().loadMessages();
-      set({ error: result.output || "Merged" });
+      set({
+        notice: {
+          tone: "success",
+          message: result.output || "Merged successfully",
+        },
+      });
     } catch (e) {
-      set({ error: String(e) });
+      set({ notice: asError(e) });
     }
   },
 }));

@@ -1,12 +1,82 @@
 @import "tailwindcss";
 @import "@xterm/xterm/css/xterm.css";
 
+/* Single source of colour truth (design.md §13.1). Tailwind v4 emits nothing
+   for an undefined token — scripts/check-tokens.mjs guards that. */
+@theme {
+  /* Surfaces — cool blue-tinted dark, not flat zinc. Each step is a real
+     contrast increment so elevation reads without borders doing all the work. */
+  --color-surface: #08080c;
+  --color-surface-raised: #101017;
+  --color-surface-overlay: #191922;
+  --color-surface-active: #23232f;
+
+  /* Lines — low-contrast; elevation carries the structure */
+  --color-border-subtle: #1c1c26;
+  --color-border: #2c2c3a;
+
+  /* Text ramp */
+  --color-fg: #f7f7f8;
+  --color-fg-secondary: #b4b4c0;
+  --color-muted: #7d7d8d;
+  --color-faint: #56566a;
+
+  /* One accent: sky (design.md §13.2), brighter so it reads on cool surfaces */
+  --color-accent: #0284c7;
+  --color-accent-hover: #38bdf8;
+  --color-focus-ring: #38bdf8;
+
+  /* Radii — design.md §10 uses soft, generous corners */
+  --radius-lg: 0.625rem;
+  --radius-xl: 0.875rem;
+
+  /* Semantic green for confirming actions (Dispatch / Approve & merge).
+     Not a second accent — sky stays the only accent (design.md §13.2). */
+  --color-success: #047857;
+  --color-success-hover: #059669;
+
+  /* Workspace status — one map, shared by every view */
+  --color-status-idle: #52525b;
+  --color-status-running: #34d399;
+  --color-status-exited: #fbbf24;
+  --color-status-error: #f87171;
+
+  /* Type scale, bumped one step across the board. Overriding --text-xs here
+     resizes every text-xs call site at once (~40 of them) instead of editing
+     each. This deliberately drops the earlier "density stays text-xs" rule. */
+  --text-xs: 0.8125rem; /* 13px, was 12px */
+  --text-xs--line-height: 1.25rem;
+  --text-sm: 0.875rem; /* 14px */
+  --text-sm--line-height: 1.375rem;
+
+  --text-micro: 0.6875rem; /* 11px, was 10px */
+  --text-micro--line-height: 1rem;
+  --text-caption: 0.75rem; /* 12px, was 11px */
+  --text-caption--line-height: 1.125rem;
+
+  /* Motion — CSS only; never on the xterm host */
+  --ease-out: cubic-bezier(0.23, 1, 0.32, 1);
+  --duration-press: 160ms;
+  --duration-fast: 150ms;
+}
+
 html,
 body,
 #root {
   height: 100%;
   margin: 0;
   overflow: hidden;
+  /* Transparent so the window's Mica backdrop shows through the chrome.
+     A solid colour here would hide the effect entirely. The accent bloom is
+     translucent, so it composites over Mica instead of replacing it. */
+  background:
+    radial-gradient(
+      120% 80% at 50% -20%,
+      color-mix(in oklab, var(--color-accent) 9%, transparent),
+      transparent 60%
+    ),
+    color-mix(in oklab, var(--color-surface) 55%, transparent);
+  color: var(--color-fg);
   font-family:
     Inter,
     ui-sans-serif,
@@ -17,15 +87,90 @@ body,
     Helvetica,
     Arial,
     sans-serif;
+  -webkit-font-smoothing: antialiased;
+  text-rendering: optimizeLegibility;
 }
 
 * {
   box-sizing: border-box;
 }
 
+::selection {
+  background: color-mix(in oklab, var(--color-accent) 45%, transparent);
+}
+
+/* Thin scrollbars — this app is lists and logs */
+::-webkit-scrollbar {
+  width: 10px;
+  height: 10px;
+}
+
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+::-webkit-scrollbar-thumb {
+  background: var(--color-surface-active);
+  border: 3px solid transparent;
+  background-clip: content-box;
+  border-radius: 9999px;
+}
+
+::-webkit-scrollbar-thumb:hover {
+  background: var(--color-border);
+  background-clip: content-box;
+}
+
+::-webkit-scrollbar-corner {
+  background: transparent;
+}
+
+/* Named properties only — never `all`. Layout is untouched so grid reflow and
+   panel toggles stay instant. */
+button,
+[role="button"],
+select,
+input,
+textarea:not(.xterm-helper-textarea) {
+  transition:
+    color var(--duration-fast) var(--ease-out),
+    background-color var(--duration-fast) var(--ease-out),
+    border-color var(--duration-fast) var(--ease-out),
+    opacity var(--duration-fast) var(--ease-out),
+    box-shadow var(--duration-fast) var(--ease-out),
+    transform var(--duration-press) var(--ease-out);
+}
+
+/* Press feedback. 3% on a compact control reads as response; on a full-width
+   button it reads as a wobble, so those opt down via data-no-press. */
+button:active:not(:disabled):not([data-no-press]),
+[role="button"]:active:not([aria-disabled="true"]) {
+  transform: scale(0.97);
+}
+
+button[data-no-press]:active:not(:disabled) {
+  transform: scale(0.995);
+}
+
+/* design.md §13.4 — motion resets ship in the same block as the motion. */
+@media (prefers-reduced-motion: reduce) {
+  button,
+  [role="button"],
+  select,
+  input,
+  textarea:not(.xterm-helper-textarea) {
+    transition: none;
+  }
+
+  button:active:not(:disabled),
+  [role="button"]:active {
+    transform: none;
+  }
+}
+
 .xterm {
   height: 100%;
-  padding: 4px;
+  padding: 6px 8px;
 }
 
 .xterm-viewport {
