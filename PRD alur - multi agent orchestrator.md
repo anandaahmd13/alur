@@ -277,25 +277,25 @@ Checkbox list for AI/dev execution. **Commit and push after each completed flow*
 ### Phase 3 — Orchestration (Swarm)
 
 #### 3.1 Roles
-- [ ] Roles: `builder`, `reviewer`, `scout`, `coordinator`
-- [ ] Assign role per workspace (UI)
-- [ ] Persist role on workspace model
+- [x] Roles: `builder`, `reviewer`, `scout`, `coordinator`
+- [x] Assign role per workspace (UI)
+- [x] Persist role on workspace model
 
 #### 3.2 Shared mailbox
-- [ ] MCP tools: `send_message`, `read_messages`
-- [ ] Message log visible in Alur UI
-- [ ] Builder → reviewer handoff example works E2E
+- [x] MCP tools: `send_message`, `read_messages`
+- [x] Message log visible in Alur UI
+- [x] Builder → reviewer handoff example works E2E
 
 #### 3.3 Auto-dispatch
-- [ ] Queue of unassigned tasks
-- [ ] Assign idle workspace by role match
-- [ ] Coordinator path (auto or semi-auto)
+- [x] Queue of unassigned tasks
+- [x] Assign idle workspace by role match
+- [x] Coordinator path (auto or semi-auto) — Dispatch button
 
 #### 3.4 Review & merge workflow
-- [ ] Notify reviewer when task/worktree `in-review`
-- [ ] Approve from UI
-- [ ] Trigger merge (or PR) with safety checks
-- [ ] E2E: create task → build → review → merge, minimal manual steps
+- [x] Notify reviewer when task/worktree `in-review`
+- [x] Approve from UI
+- [x] Trigger merge (or PR) with safety checks
+- [x] E2E: create task → build → review → merge, minimal manual steps
 
 ### Post-v1 / roadmap (not Phase 1–3)
 - [ ] Codex CLI / Cursor CLI support

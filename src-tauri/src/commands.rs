@@ -89,6 +89,7 @@ pub fn create_workspace(
 
     let branch = git::branch_name(name);
     let agent_type = req.agent_type.unwrap_or_default();
+    let role = req.role.unwrap_or_default();
     let worktree_path = git::create_worktree(
         Path::new(&project.repo_path),
         name,
@@ -104,6 +105,7 @@ pub fn create_workspace(
         branch,
         worktree_path: worktree_path.to_string_lossy().to_string(),
         agent_type,
+        role,
         status: WorkspaceStatus::Idle,
         session_id: None,
         last_error: None,
@@ -237,6 +239,25 @@ pub fn set_workspace_agent(
                 .find(|w| w.id == workspace_id)
                 .ok_or_else(|| "Workspace not found".to_string())?;
             ws.agent_type = agent_type;
+            Ok(ws.clone())
+        })
+        .map_err(|e| e.to_string())?
+}
+
+#[tauri::command]
+pub fn set_workspace_role(
+    data: State<'_, AppData>,
+    workspace_id: String,
+    role: WorkspaceRole,
+) -> Result<Workspace, String> {
+    data.store
+        .update(|state| {
+            let ws = state
+                .workspaces
+                .iter_mut()
+                .find(|w| w.id == workspace_id)
+                .ok_or_else(|| "Workspace not found".to_string())?;
+            ws.role = role;
             Ok(ws.clone())
         })
         .map_err(|e| e.to_string())?
@@ -501,6 +522,276 @@ pub fn get_shared_db_path() -> Result<String, String> {
     shared_db_path()
         .map(|p| p.to_string_lossy().to_string())
         .map_err(|e| e.to_string())
+}
+
+#[tauri::command]
+pub fn send_message(
+    data: State<'_, AppData>,
+    req: SendMessageRequest,
+) -> Result<AgentMessage, String> {
+    data.tasks
+        .send_message(
+            &req.project_id,
+            &req.from_workspace_id,
+            req.to_workspace_id.as_deref(),
+            &req.content,
+        )
+        .map_err(|e| e.to_string())
+}
+
+#[tauri::command]
+pub fn list_messages(
+    data: State<'_, AppData>,
+    project_id: String,
+    workspace_id: Option<String>,
+    unread_only: Option<bool>,
+) -> Result<Vec<AgentMessage>, String> {
+    data.tasks
+        .list_messages(
+            &project_id,
+            workspace_id.as_deref(),
+            unread_only.unwrap_or(false),
+        )
+        .map_err(|e| e.to_string())
+}
+
+#[tauri::command]
+pub fn mark_message_read(
+    data: State<'_, AppData>,
+    message_id: String,
+) -> Result<AgentMessage, String> {
+    data.tasks
+        .mark_message_read(&message_id)
+        .map_err(|e| e.to_string())
+}
+
+#[tauri::command]
+pub fn dispatch_tasks(
+    data: State<'_, AppData>,
+    project_id: String,
+) -> Result<DispatchResult, String> {
+    let builders: Vec<Workspace> = data.store.with(|state| {
+        state
+            .workspaces
+            .iter()
+            .filter(|w| {
+                w.project_id == project_id
+                    && !w.archived
+                    && w.role == WorkspaceRole::Builder
+                    && matches!(
+                        w.status,
+                        WorkspaceStatus::Idle | WorkspaceStatus::Exited
+                    )
+                    && w.session_id.is_none()
+            })
+            .cloned()
+            .collect()
+    });
+
+    let todos = data
+        .tasks
+        .list_tasks(Some(&project_id), Some(&TaskStatus::Todo))
+        .map_err(|e| e.to_string())?;
+    let unassigned: Vec<Task> = todos
+        .into_iter()
+        .filter(|t| t.workspace_id.is_none())
+        .collect();
+
+    let mut assigned = Vec::new();
+    let mut builder_idx = 0usize;
+    let mut busy: std::collections::HashSet<String> = std::collections::HashSet::new();
+
+    for task in unassigned {
+        // pick next free builder
+        let mut picked: Option<Workspace> = None;
+        let start = builder_idx;
+        if builders.is_empty() {
+            break;
+        }
+        loop {
+            let b = &builders[builder_idx % builders.len()];
+            builder_idx += 1;
+            if !busy.contains(&b.id) {
+                picked = Some(b.clone());
+                break;
+            }
+            if builder_idx % builders.len() == start % builders.len() && builder_idx > start {
+                break;
+            }
+            if builder_idx > start + builders.len() {
+                break;
+            }
+        }
+        let Some(builder) = picked else { break };
+
+        let updated = data
+            .tasks
+            .update_task(UpdateTaskRequest {
+                id: task.id.clone(),
+                title: None,
+                description: None,
+                acceptance_criteria: None,
+                status: Some(TaskStatus::InProgress),
+                workspace_id: Some(builder.id.clone()),
+                clear_workspace: false,
+            })
+            .map_err(|e| e.to_string())?;
+
+        let _ = data.tasks.send_message(
+            &project_id,
+            &builder.id,
+            Some(&builder.id),
+            &format!(
+                "[dispatch] Task assigned: {} ({})",
+                updated.title, updated.id
+            ),
+        );
+
+        busy.insert(builder.id);
+        assigned.push(updated);
+    }
+
+    let skipped = data
+        .tasks
+        .list_tasks(Some(&project_id), Some(&TaskStatus::Todo))
+        .map(|t| t.iter().filter(|x| x.workspace_id.is_none()).count())
+        .unwrap_or(0);
+
+    Ok(DispatchResult {
+        message: format!(
+            "Assigned {} task(s) to idle builder(s); {} still unassigned",
+            assigned.len(),
+            skipped
+        ),
+        assigned,
+        skipped,
+    })
+}
+
+#[tauri::command]
+pub fn submit_for_review(
+    data: State<'_, AppData>,
+    task_id: String,
+    from_workspace_id: String,
+) -> Result<Task, String> {
+    let task = data
+        .tasks
+        .get_task(&task_id)
+        .map_err(|e| e.to_string())?
+        .ok_or_else(|| "Task not found".to_string())?;
+
+    let updated = data
+        .tasks
+        .update_task(UpdateTaskRequest {
+            id: task_id,
+            title: None,
+            description: None,
+            acceptance_criteria: None,
+            status: Some(TaskStatus::InReview),
+            workspace_id: None,
+            clear_workspace: false,
+        })
+        .map_err(|e| e.to_string())?;
+
+    let reviewers: Vec<Workspace> = data.store.with(|state| {
+        state
+            .workspaces
+            .iter()
+            .filter(|w| {
+                w.project_id == task.project_id
+                    && !w.archived
+                    && w.role == WorkspaceRole::Reviewer
+            })
+            .cloned()
+            .collect()
+    });
+
+    let body = format!(
+        "[review] Task ready for review: \"{}\" ({}) worktree/workspace {}",
+        updated.title, updated.id, from_workspace_id
+    );
+
+    if reviewers.is_empty() {
+        let _ = data.tasks.send_message(
+            &task.project_id,
+            &from_workspace_id,
+            None,
+            &format!("{body} (broadcast — no reviewer role workspaces)"),
+        );
+    } else {
+        for r in reviewers {
+            let _ = data.tasks.send_message(
+                &task.project_id,
+                &from_workspace_id,
+                Some(&r.id),
+                &body,
+            );
+        }
+    }
+
+    Ok(updated)
+}
+
+#[tauri::command]
+pub fn approve_and_merge(
+    data: State<'_, AppData>,
+    workspace_id: String,
+    task_id: Option<String>,
+) -> Result<MergeResult, String> {
+    let (project, workspace) = data
+        .store
+        .with(|state| {
+            state
+                .workspaces
+                .iter()
+                .find(|w| w.id == workspace_id)
+                .and_then(|ws| {
+                    state
+                        .projects
+                        .iter()
+                        .find(|p| p.id == ws.project_id)
+                        .map(|p| (p.clone(), ws.clone()))
+                })
+        })
+        .ok_or_else(|| "Workspace not found".to_string())?;
+
+    let base = git::default_branch(Path::new(&project.repo_path)).map_err(|e| e.to_string())?;
+    let output = git::merge_branch(
+        Path::new(&project.repo_path),
+        &workspace.branch,
+        Some(&base),
+    )
+    .map_err(|e| e.to_string())?;
+
+    if let Some(tid) = task_id {
+        let _ = data.tasks.update_task(UpdateTaskRequest {
+            id: tid,
+            title: None,
+            description: None,
+            acceptance_criteria: None,
+            status: Some(TaskStatus::Done),
+            workspace_id: None,
+            clear_workspace: false,
+        });
+    }
+
+    let _ = data.tasks.send_message(
+        &project.id,
+        &workspace_id,
+        None,
+        &format!(
+            "[merge] Approved and merged {} into {}",
+            workspace.branch, base
+        ),
+    );
+
+    Ok(MergeResult {
+        workspace_id,
+        branch: workspace.branch,
+        base_branch: base,
+        merged: true,
+        output,
+    })
 }
 
 fn paths_equal(a: &str, b: &str) -> bool {

@@ -26,6 +26,16 @@ export interface KnowledgeEntry {
   updatedAt: string;
 }
 
+export interface AgentMessage {
+  id: string;
+  projectId: string;
+  fromWorkspaceId: string;
+  toWorkspaceId: string | null;
+  content: string;
+  read: boolean;
+  createdAt: string;
+}
+
 export class AlurDb {
   private db: DatabaseSync;
 
@@ -65,6 +75,19 @@ export class AlurDb {
       );
 
       CREATE INDEX IF NOT EXISTS idx_knowledge_project ON knowledge(project_id);
+
+      CREATE TABLE IF NOT EXISTS messages (
+        id TEXT PRIMARY KEY,
+        project_id TEXT NOT NULL,
+        from_workspace_id TEXT NOT NULL,
+        to_workspace_id TEXT,
+        content TEXT NOT NULL,
+        read INTEGER NOT NULL DEFAULT 0,
+        created_at TEXT NOT NULL
+      );
+
+      CREATE INDEX IF NOT EXISTS idx_messages_project ON messages(project_id);
+      CREATE INDEX IF NOT EXISTS idx_messages_to ON messages(to_workspace_id);
     `);
   }
 
@@ -280,6 +303,71 @@ export class AlurDb {
       .all(projectId, q, q) as Record<string, unknown>[];
     return rows.map(mapKnowledge);
   }
+
+  sendMessage(input: {
+    id: string;
+    projectId: string;
+    fromWorkspaceId: string;
+    toWorkspaceId?: string | null;
+    content: string;
+  }): AgentMessage {
+    const content = input.content.trim();
+    if (!content) throw new Error("Message content is required");
+    const now = new Date().toISOString();
+    this.db
+      .prepare(
+        `INSERT INTO messages (
+          id, project_id, from_workspace_id, to_workspace_id, content, read, created_at
+        ) VALUES (?, ?, ?, ?, ?, 0, ?)`,
+      )
+      .run(
+        input.id,
+        input.projectId,
+        input.fromWorkspaceId,
+        input.toWorkspaceId ?? null,
+        content,
+        now,
+      );
+    return this.getMessage(input.id)!;
+  }
+
+  getMessage(id: string): AgentMessage | null {
+    const row = this.db
+      .prepare("SELECT * FROM messages WHERE id = ?")
+      .get(id) as Record<string, unknown> | undefined;
+    return row ? mapMessage(row) : null;
+  }
+
+  listMessages(opts: {
+    projectId: string;
+    workspaceId?: string;
+    unreadOnly?: boolean;
+  }): AgentMessage[] {
+    const clauses = ["project_id = ?"];
+    const params: (string | number)[] = [opts.projectId];
+    if (opts.workspaceId) {
+      clauses.push("(to_workspace_id IS NULL OR to_workspace_id = ?)");
+      params.push(opts.workspaceId);
+    }
+    if (opts.unreadOnly) {
+      clauses.push("read = 0");
+    }
+    const rows = this.db
+      .prepare(
+        `SELECT * FROM messages WHERE ${clauses.join(" AND ")}
+         ORDER BY created_at DESC LIMIT 200`,
+      )
+      .all(...params) as Record<string, unknown>[];
+    return rows.map(mapMessage);
+  }
+
+  markMessageRead(id: string): AgentMessage {
+    const n = this.db
+      .prepare("UPDATE messages SET read = 1 WHERE id = ?")
+      .run(id);
+    if (n.changes === 0) throw new Error(`Message not found: ${id}`);
+    return this.getMessage(id)!;
+  }
 }
 
 function mapTask(row: Record<string, unknown>): Task {
@@ -305,6 +393,19 @@ function mapKnowledge(row: Record<string, unknown>): KnowledgeEntry {
     content: String(row.content ?? ""),
     createdAt: String(row.created_at),
     updatedAt: String(row.updated_at),
+  };
+}
+
+function mapMessage(row: Record<string, unknown>): AgentMessage {
+  return {
+    id: String(row.id),
+    projectId: String(row.project_id),
+    fromWorkspaceId: String(row.from_workspace_id),
+    toWorkspaceId:
+      row.to_workspace_id == null ? null : String(row.to_workspace_id),
+    content: String(row.content ?? ""),
+    read: Number(row.read) !== 0,
+    createdAt: String(row.created_at),
   };
 }
 

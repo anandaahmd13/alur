@@ -69,6 +69,19 @@ try {
   const found = db.searchKnowledge("p1", "smoke");
   assert(found.length === 1, "knowledge search");
 
+  const msg = db.sendMessage({
+    id: "m1",
+    projectId: "p1",
+    fromWorkspaceId: "ws1",
+    toWorkspaceId: "ws2",
+    content: "ready for review",
+  });
+  assert(msg.content.includes("review"), "send message");
+  const inbox = db.listMessages({ projectId: "p1", workspaceId: "ws2" });
+  assert(inbox.length >= 1, "list messages");
+  db.markMessageRead("m1");
+  assert(db.getMessage("m1")?.read === true, "mark read");
+
   db.close();
 
   // Re-open same file (WAL durability)

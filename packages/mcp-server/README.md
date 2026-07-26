@@ -15,6 +15,9 @@ Local MCP server for Alur shared context (Phase 2).
 | `get_knowledge` | Get note by key |
 | `upsert_knowledge` | Create/update note |
 | `search_knowledge` | Search notes |
+| `send_message` | Mailbox send (to workspace or broadcast) |
+| `read_messages` | List mailbox messages |
+| `mark_message_read` | Mark message read |
 
 ## Storage
 

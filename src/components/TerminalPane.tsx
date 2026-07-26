@@ -28,6 +28,7 @@ export function TerminalPane({ workspace, active, onFocus }: Props) {
   const spawn = useAppStore((s) => s.spawn);
   const stop = useAppStore((s) => s.stop);
   const setAgent = useAppStore((s) => s.setAgent);
+  const setRole = useAppStore((s) => s.setRole);
   const loadDiff = useAppStore((s) => s.loadDiff);
   const setError = useAppStore((s) => s.setError);
   const agents = useAppStore((s) => s.agents);
@@ -190,6 +191,25 @@ export function TerminalPane({ workspace, active, onFocus }: Props) {
           {statusLabel}
         </span>
         <div className="ml-auto flex items-center gap-1">
+          <select
+            className="rounded border border-zinc-700 bg-zinc-900 px-1.5 py-0.5 text-[11px] text-zinc-300"
+            value={workspace.role ?? "builder"}
+            onChange={(e) =>
+              void setRole(
+                workspace.id,
+                e.target.value as
+                  | "builder"
+                  | "reviewer"
+                  | "scout"
+                  | "coordinator",
+              )
+            }
+          >
+            <option value="builder">builder</option>
+            <option value="reviewer">reviewer</option>
+            <option value="scout">scout</option>
+            <option value="coordinator">coord</option>
+          </select>
           <select
             className="rounded border border-zinc-700 bg-zinc-900 px-1.5 py-0.5 text-[11px] text-zinc-300"
             value={workspace.agentType}

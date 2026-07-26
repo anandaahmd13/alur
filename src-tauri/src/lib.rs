@@ -46,6 +46,13 @@ pub fn run() {
             commands::get_shared_db_path,
             commands::register_workspace_mcp,
             commands::mcp_server_status,
+            commands::set_workspace_role,
+            commands::send_message,
+            commands::list_messages,
+            commands::mark_message_read,
+            commands::dispatch_tasks,
+            commands::submit_for_review,
+            commands::approve_and_merge,
         ])
         .run(tauri::generate_context!())
         .expect("error while running tauri application");

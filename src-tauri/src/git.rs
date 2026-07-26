@@ -186,6 +186,24 @@ pub fn branch_name(workspace_name: &str) -> String {
     format!("alur/{}", sanitize_name(workspace_name))
 }
 
+/// Merge workspace branch into base branch from the main repo worktree.
+pub fn merge_branch(repo_path: &Path, branch: &str, base_ref: Option<&str>) -> Result<String> {
+    let base = base_ref
+        .map(|s| s.to_string())
+        .unwrap_or(default_branch(repo_path)?);
+
+    // Ensure we're on base in the primary worktree
+    let current = run_git(repo_path, &["rev-parse", "--abbrev-ref", "HEAD"])?;
+    if current.trim() != base {
+        run_git(repo_path, &["checkout", &base])
+            .with_context(|| format!("checkout {base}"))?;
+    }
+
+    let out = run_git(repo_path, &["merge", "--no-ff", "-m", &format!("alur: merge {branch}"), branch])
+        .with_context(|| format!("merge {branch} into {base}"))?;
+    Ok(format!("Merged {branch} → {base}\n{out}"))
+}
+
 fn run_git(cwd: &Path, args: &[&str]) -> Result<String> {
     let output = Command::new("git")
         .args(args)

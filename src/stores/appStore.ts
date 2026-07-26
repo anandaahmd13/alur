@@ -2,6 +2,7 @@ import { create } from "zustand";
 import { api } from "../lib/api";
 import type {
   AgentBinaryInfo,
+  AgentMessage,
   AgentType,
   AppState,
   KnowledgeEntry,
@@ -10,6 +11,7 @@ import type {
   TaskStatus,
   Workspace,
   WorkspaceDiff,
+  WorkspaceRole,
 } from "../lib/types";
 
 interface UiState {
@@ -20,11 +22,14 @@ interface UiState {
   showDiff: boolean;
   showTasks: boolean;
   showKnowledge: boolean;
+  showMailbox: boolean;
   diff: WorkspaceDiff | null;
   agents: AgentBinaryInfo[];
   tasks: Task[];
   knowledge: KnowledgeEntry[];
+  messages: AgentMessage[];
   createName: string;
+  createRole: WorkspaceRole;
   gridCols: 1 | 2 | 3;
   sharedDbPath: string | null;
   mcpStatus: McpServerStatus | null;
@@ -39,13 +44,16 @@ interface AppStore extends AppState, UiState {
   archiveWorkspace: (workspaceId: string) => Promise<void>;
   deleteWorkspace: (workspaceId: string) => Promise<void>;
   setAgent: (workspaceId: string, agentType: AgentType) => Promise<void>;
+  setRole: (workspaceId: string, role: WorkspaceRole) => Promise<void>;
   spawn: (workspaceId: string, cols: number, rows: number) => Promise<Workspace>;
   stop: (workspaceId: string) => Promise<void>;
   loadDiff: (workspaceId: string) => Promise<void>;
   setShowDiff: (show: boolean) => void;
   setShowTasks: (show: boolean) => void;
   setShowKnowledge: (show: boolean) => void;
+  setShowMailbox: (show: boolean) => void;
   setCreateName: (name: string) => void;
+  setCreateRole: (role: WorkspaceRole) => void;
   setGridCols: (cols: 1 | 2 | 3) => void;
   setError: (error: string | null) => void;
   applyWorkspace: (workspace: Workspace) => void;
@@ -67,6 +75,15 @@ interface AppStore extends AppState, UiState {
   upsertKnowledge: (key: string, content: string) => Promise<void>;
   loadMcpStatus: () => Promise<void>;
   registerWorkspaceMcp: (workspaceId: string) => Promise<void>;
+  loadMessages: () => Promise<void>;
+  sendMessage: (args: {
+    toWorkspaceId?: string | null;
+    content: string;
+  }) => Promise<void>;
+  markMessageRead: (messageId: string) => Promise<void>;
+  dispatchTasks: () => Promise<void>;
+  submitForReview: (taskId: string) => Promise<void>;
+  approveAndMerge: (workspaceId: string, taskId?: string | null) => Promise<void>;
 }
 
 const emptyState: AppState = {
@@ -84,21 +101,26 @@ export const useAppStore = create<AppStore>((set, get) => ({
   showDiff: false,
   showTasks: false,
   showKnowledge: false,
+  showMailbox: false,
   diff: null,
   agents: [],
   tasks: [],
   knowledge: [],
+  messages: [],
   createName: "",
+  createRole: "builder",
   gridCols: 2,
   sharedDbPath: null,
   mcpStatus: null,
 
   setError: (error) => set({ error }),
   setCreateName: (createName) => set({ createName }),
+  setCreateRole: (createRole) => set({ createRole }),
   setGridCols: (gridCols) => set({ gridCols }),
   setShowDiff: (showDiff) => set({ showDiff }),
   setShowTasks: (showTasks) => set({ showTasks }),
   setShowKnowledge: (showKnowledge) => set({ showKnowledge }),
+  setShowMailbox: (showMailbox) => set({ showMailbox }),
   selectWorkspace: (selectedWorkspaceId) => set({ selectedWorkspaceId }),
 
   applyWorkspace: (workspace) =>
@@ -133,6 +155,7 @@ export const useAppStore = create<AppStore>((set, get) => ({
       if (state.activeProjectId) {
         void get().loadTasks();
         void get().loadKnowledge();
+        void get().loadMessages();
       }
     } catch (e) {
       set({ loading: false, error: String(e) });
@@ -155,13 +178,14 @@ export const useAppStore = create<AppStore>((set, get) => ({
   },
 
   createWorkspace: async () => {
-    const { activeProjectId, createName } = get();
+    const { activeProjectId, createName, createRole } = get();
     if (!activeProjectId || !createName.trim()) return;
     set({ loading: true, error: null });
     try {
       const ws = await api.createWorkspace({
         projectId: activeProjectId,
         name: createName.trim(),
+        role: createRole,
       });
       set({ createName: "", selectedWorkspaceId: ws.id });
       await get().refresh();
@@ -188,6 +212,11 @@ export const useAppStore = create<AppStore>((set, get) => ({
     get().applyWorkspace(ws);
   },
 
+  setRole: async (workspaceId, role) => {
+    const ws = await api.setWorkspaceRole(workspaceId, role);
+    get().applyWorkspace(ws);
+  },
+
   spawn: async (workspaceId, cols, rows) => {
     const ws = await api.spawnAgent(workspaceId, cols, rows);
     get().applyWorkspace(ws);
@@ -208,6 +237,7 @@ export const useAppStore = create<AppStore>((set, get) => ({
         showDiff: true,
         showTasks: false,
         showKnowledge: false,
+        showMailbox: false,
         selectedWorkspaceId: workspaceId,
       });
     } catch (e) {
@@ -312,6 +342,92 @@ export const useAppStore = create<AppStore>((set, get) => ({
     try {
       await api.registerWorkspaceMcp(workspaceId);
       await get().loadMcpStatus();
+    } catch (e) {
+      set({ error: String(e) });
+    }
+  },
+
+  loadMessages: async () => {
+    const projectId = get().activeProjectId;
+    if (!projectId) {
+      set({ messages: [] });
+      return;
+    }
+    try {
+      const messages = await api.listMessages(projectId);
+      set({ messages });
+    } catch (e) {
+      set({ error: String(e) });
+    }
+  },
+
+  sendMessage: async ({ toWorkspaceId, content }) => {
+    const projectId = get().activeProjectId;
+    const from = get().selectedWorkspaceId;
+    if (!projectId || !from) {
+      set({ error: "Select a workspace first" });
+      return;
+    }
+    try {
+      await api.sendMessage({
+        projectId,
+        fromWorkspaceId: from,
+        toWorkspaceId,
+        content,
+      });
+      await get().loadMessages();
+    } catch (e) {
+      set({ error: String(e) });
+    }
+  },
+
+  markMessageRead: async (messageId) => {
+    try {
+      await api.markMessageRead(messageId);
+      await get().loadMessages();
+    } catch (e) {
+      set({ error: String(e) });
+    }
+  },
+
+  dispatchTasks: async () => {
+    const projectId = get().activeProjectId;
+    if (!projectId) return;
+    try {
+      const result = await api.dispatchTasks(projectId);
+      await get().loadTasks();
+      await get().loadMessages();
+      set({ error: null });
+      // surface result in error banner area as info via temporary message
+      if (result.message) {
+        set({ error: result.message });
+      }
+    } catch (e) {
+      set({ error: String(e) });
+    }
+  },
+
+  submitForReview: async (taskId) => {
+    const from = get().selectedWorkspaceId;
+    if (!from) {
+      set({ error: "Select the builder workspace first" });
+      return;
+    }
+    try {
+      await api.submitForReview(taskId, from);
+      await get().loadTasks();
+      await get().loadMessages();
+    } catch (e) {
+      set({ error: String(e) });
+    }
+  },
+
+  approveAndMerge: async (workspaceId, taskId) => {
+    try {
+      const result = await api.approveAndMerge(workspaceId, taskId);
+      await get().loadTasks();
+      await get().loadMessages();
+      set({ error: result.output || "Merged" });
     } catch (e) {
       set({ error: String(e) });
     }

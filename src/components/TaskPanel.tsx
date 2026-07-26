@@ -36,6 +36,10 @@ export function TaskPanel() {
   const createTask = useAppStore((s) => s.createTask);
   const updateTaskStatus = useAppStore((s) => s.updateTaskStatus);
   const assignTaskWorkspace = useAppStore((s) => s.assignTaskWorkspace);
+  const dispatchTasks = useAppStore((s) => s.dispatchTasks);
+  const submitForReview = useAppStore((s) => s.submitForReview);
+  const approveAndMerge = useAppStore((s) => s.approveAndMerge);
+  const selectedWorkspaceId = useAppStore((s) => s.selectedWorkspaceId);
 
   const [title, setTitle] = useState("");
   const [description, setDescription] = useState("");
@@ -73,6 +77,13 @@ export function TaskPanel() {
             shared context · Phase 2
           </div>
         </div>
+        <button
+          className="rounded bg-emerald-700 px-2 py-1 text-xs text-white hover:bg-emerald-600"
+          onClick={() => void dispatchTasks()}
+          title="Assign unassigned todos to idle builders"
+        >
+          Dispatch
+        </button>
         <button
           className="rounded bg-zinc-800 px-2 py-1 text-xs hover:bg-zinc-700"
           onClick={() => void loadTasks()}
@@ -199,10 +210,45 @@ export function TaskPanel() {
                           <option value="">Unassigned</option>
                           {projectWorkspaces.map((w) => (
                             <option key={w.id} value={w.id}>
-                              {w.name}
+                              {w.name} ({w.role})
                             </option>
                           ))}
                         </select>
+                        <div className="flex flex-wrap gap-1">
+                          {t.status === "in_progress" && (
+                            <button
+                              className="rounded bg-amber-700 px-2 py-0.5 text-[10px] text-white hover:bg-amber-600"
+                              onClick={() => void submitForReview(t.id)}
+                            >
+                              Submit review
+                            </button>
+                          )}
+                          {t.status === "in_review" && t.workspaceId && (
+                            <button
+                              className="rounded bg-emerald-700 px-2 py-0.5 text-[10px] text-white hover:bg-emerald-600"
+                              onClick={() =>
+                                void approveAndMerge(t.workspaceId!, t.id)
+                              }
+                            >
+                              Approve & merge
+                            </button>
+                          )}
+                          {t.status === "in_review" &&
+                            !t.workspaceId &&
+                            selectedWorkspaceId && (
+                              <button
+                                className="rounded bg-emerald-700 px-2 py-0.5 text-[10px] text-white hover:bg-emerald-600"
+                                onClick={() =>
+                                  void approveAndMerge(
+                                    selectedWorkspaceId,
+                                    t.id,
+                                  )
+                                }
+                              >
+                                Approve selected ws
+                              </button>
+                            )}
+                        </div>
                       </div>
                     )}
                   </li>

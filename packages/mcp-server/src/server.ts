@@ -177,5 +177,56 @@ export function createAlurMcpServer(db: AlurDb): McpServer {
     },
   );
 
+  server.tool(
+    "send_message",
+    "Send a mailbox message to another workspace (or broadcast if to_workspace_id omitted)",
+    {
+      project_id: z.string(),
+      from_workspace_id: z.string(),
+      to_workspace_id: z.string().optional(),
+      content: z.string().min(1),
+    },
+    async (args) => {
+      const msg = db.sendMessage({
+        id: randomUUID(),
+        projectId: args.project_id,
+        fromWorkspaceId: args.from_workspace_id,
+        toWorkspaceId: args.to_workspace_id ?? null,
+        content: args.content,
+      });
+      return text(msg);
+    },
+  );
+
+  server.tool(
+    "read_messages",
+    "Read mailbox messages for a project / workspace",
+    {
+      project_id: z.string(),
+      workspace_id: z.string().optional(),
+      unread_only: z.boolean().optional(),
+    },
+    async (args) => {
+      const messages = db.listMessages({
+        projectId: args.project_id,
+        workspaceId: args.workspace_id,
+        unreadOnly: args.unread_only,
+      });
+      return text({ count: messages.length, messages });
+    },
+  );
+
+  server.tool(
+    "mark_message_read",
+    "Mark a mailbox message as read",
+    {
+      message_id: z.string(),
+    },
+    async (args) => {
+      const msg = db.markMessageRead(args.message_id);
+      return text(msg);
+    },
+  );
+
   return server;
 }

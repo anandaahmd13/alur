@@ -62,6 +62,18 @@ impl TaskStore {
               UNIQUE(project_id, key)
             );
             CREATE INDEX IF NOT EXISTS idx_knowledge_project ON knowledge(project_id);
+
+            CREATE TABLE IF NOT EXISTS messages (
+              id TEXT PRIMARY KEY,
+              project_id TEXT NOT NULL,
+              from_workspace_id TEXT NOT NULL,
+              to_workspace_id TEXT,
+              content TEXT NOT NULL,
+              read INTEGER NOT NULL DEFAULT 0,
+              created_at TEXT NOT NULL
+            );
+            CREATE INDEX IF NOT EXISTS idx_messages_project ON messages(project_id);
+            CREATE INDEX IF NOT EXISTS idx_messages_to ON messages(to_workspace_id);
             "#,
         )?;
         Ok(())
@@ -260,6 +272,96 @@ impl TaskStore {
         )
         .map_err(Into::into)
     }
+
+    pub fn send_message(
+        &self,
+        project_id: &str,
+        from_workspace_id: &str,
+        to_workspace_id: Option<&str>,
+        content: &str,
+    ) -> Result<crate::models::AgentMessage> {
+        let content = content.trim();
+        if content.is_empty() {
+            bail!("Message content is required");
+        }
+        let id = Uuid::new_v4().to_string();
+        let now = Utc::now().to_rfc3339();
+        {
+            let conn = self.conn.lock();
+            conn.execute(
+                r#"INSERT INTO messages (
+                    id, project_id, from_workspace_id, to_workspace_id, content, read, created_at
+                ) VALUES (?1, ?2, ?3, ?4, ?5, 0, ?6)"#,
+                params![
+                    id,
+                    project_id,
+                    from_workspace_id,
+                    to_workspace_id,
+                    content,
+                    now
+                ],
+            )?;
+        }
+        self.get_message(&id)?
+            .ok_or_else(|| anyhow!("message missing after insert"))
+    }
+
+    pub fn list_messages(
+        &self,
+        project_id: &str,
+        workspace_id: Option<&str>,
+        unread_only: bool,
+    ) -> Result<Vec<crate::models::AgentMessage>> {
+        let conn = self.conn.lock();
+        let mut sql = String::from(
+            "SELECT id, project_id, from_workspace_id, to_workspace_id, content, read, created_at
+             FROM messages WHERE project_id = ?1",
+        );
+        let mut values: Vec<String> = vec![project_id.to_string()];
+        if let Some(ws) = workspace_id {
+            sql.push_str(" AND (to_workspace_id IS NULL OR to_workspace_id = ?)");
+            values.push(ws.to_string());
+        }
+        if unread_only {
+            sql.push_str(" AND read = 0");
+        }
+        sql.push_str(" ORDER BY created_at DESC LIMIT 200");
+
+        let mut stmt = conn.prepare(&sql)?;
+        let params_ref: Vec<&dyn rusqlite::ToSql> = values
+            .iter()
+            .map(|v| v as &dyn rusqlite::ToSql)
+            .collect();
+        let rows = stmt
+            .query_map(params_ref.as_slice(), map_message_row)?
+            .collect::<Result<Vec<_>, _>>()?;
+        Ok(rows)
+    }
+
+    pub fn mark_message_read(&self, id: &str) -> Result<crate::models::AgentMessage> {
+        {
+            let conn = self.conn.lock();
+            let n = conn.execute("UPDATE messages SET read = 1 WHERE id = ?1", params![id])?;
+            if n == 0 {
+                bail!("Message not found");
+            }
+        }
+        self.get_message(id)?
+            .ok_or_else(|| anyhow!("message missing"))
+    }
+
+    pub fn get_message(&self, id: &str) -> Result<Option<crate::models::AgentMessage>> {
+        let conn = self.conn.lock();
+        let row = conn
+            .query_row(
+                r#"SELECT id, project_id, from_workspace_id, to_workspace_id, content, read, created_at
+                   FROM messages WHERE id = ?1"#,
+                params![id],
+                map_message_row,
+            )
+            .optional()?;
+        Ok(row)
+    }
 }
 
 pub fn shared_db_path() -> Result<PathBuf> {
@@ -336,6 +438,19 @@ fn map_knowledge_row(row: &rusqlite::Row<'_>) -> rusqlite::Result<crate::models:
         content: row.get(3)?,
         created_at: row.get(4)?,
         updated_at: row.get(5)?,
+    })
+}
+
+fn map_message_row(row: &rusqlite::Row<'_>) -> rusqlite::Result<crate::models::AgentMessage> {
+    let read_i: i64 = row.get(5)?;
+    Ok(crate::models::AgentMessage {
+        id: row.get(0)?,
+        project_id: row.get(1)?,
+        from_workspace_id: row.get(2)?,
+        to_workspace_id: row.get(3)?,
+        content: row.get(4)?,
+        read: read_i != 0,
+        created_at: row.get(6)?,
     })
 }
 
@@ -422,6 +537,16 @@ mod tests {
         assert_eq!(k.key, "arch");
         let list = store.list_knowledge("p1").expect("list k");
         assert_eq!(list.len(), 1);
+
+        let msg = store
+            .send_message("p1", "ws1", Some("ws2"), "hello reviewer")
+            .expect("msg");
+        assert!(!msg.read);
+        let inbox = store
+            .list_messages("p1", Some("ws2"), false)
+            .expect("inbox");
+        assert!(!inbox.is_empty());
+        store.mark_message_read(&msg.id).expect("read");
 
         let empty = store.create_task(CreateTaskRequest {
             project_id: "p1".into(),

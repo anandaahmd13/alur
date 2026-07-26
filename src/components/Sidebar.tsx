@@ -16,12 +16,15 @@ export function Sidebar() {
   const archiveWorkspace = useAppStore((s) => s.archiveWorkspace);
   const deleteWorkspace = useAppStore((s) => s.deleteWorkspace);
   const setCreateName = useAppStore((s) => s.setCreateName);
+  const createRole = useAppStore((s) => s.createRole);
+  const setCreateRole = useAppStore((s) => s.setCreateRole);
   const setGridCols = useAppStore((s) => s.setGridCols);
   const gridCols = useAppStore((s) => s.gridCols);
   const agents = useAppStore((s) => s.agents);
   const mcpStatus = useAppStore((s) => s.mcpStatus);
   const loadMcpStatus = useAppStore((s) => s.loadMcpStatus);
   const registerWorkspaceMcp = useAppStore((s) => s.registerWorkspaceMcp);
+  const setRole = useAppStore((s) => s.setRole);
 
   useEffect(() => {
     void loadMcpStatus();
@@ -183,7 +186,7 @@ export function Sidebar() {
                   <span className="min-w-0 flex-1">
                     <span className="block truncate font-medium">{w.name}</span>
                     <span className="block truncate text-[10px] text-zinc-600">
-                      {w.branch} · {w.agentType}
+                      {w.branch} · {w.agentType} · {w.role ?? "builder"}
                     </span>
                   </span>
                   <span className="hidden gap-1 group-hover:flex">
@@ -219,7 +222,31 @@ export function Sidebar() {
         )}
       </div>
 
-      <div className="border-t border-zinc-800 p-2">
+      <div className="border-t border-zinc-800 p-2 space-y-1">
+        {selectedWorkspaceId && (
+          <select
+            className="w-full rounded border border-zinc-700 bg-zinc-950 px-2 py-1 text-[11px]"
+            value={
+              projectWorkspaces.find((w) => w.id === selectedWorkspaceId)
+                ?.role ?? "builder"
+            }
+            onChange={(e) =>
+              void setRole(
+                selectedWorkspaceId,
+                e.target.value as
+                  | "builder"
+                  | "reviewer"
+                  | "scout"
+                  | "coordinator",
+              )
+            }
+          >
+            <option value="builder">Role: builder</option>
+            <option value="reviewer">Role: reviewer</option>
+            <option value="scout">Role: scout</option>
+            <option value="coordinator">Role: coordinator</option>
+          </select>
+        )}
         <form
           className="flex gap-1"
           onSubmit={(e) => {
@@ -234,6 +261,25 @@ export function Sidebar() {
             placeholder="New workspace"
             className="min-w-0 flex-1 rounded border border-zinc-700 bg-zinc-950 px-2 py-1.5 text-xs outline-none focus:border-sky-600"
           />
+          <select
+            value={createRole}
+            onChange={(e) =>
+              setCreateRole(
+                e.target.value as
+                  | "builder"
+                  | "reviewer"
+                  | "scout"
+                  | "coordinator",
+              )
+            }
+            className="rounded border border-zinc-700 bg-zinc-950 px-1 text-[10px]"
+            title="Role"
+          >
+            <option value="builder">B</option>
+            <option value="reviewer">R</option>
+            <option value="scout">S</option>
+            <option value="coordinator">C</option>
+          </select>
           <button
             type="submit"
             disabled={!activeProjectId || !createName.trim() || loading}

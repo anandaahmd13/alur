@@ -1,5 +1,6 @@
 export type AgentType = "opencode" | "claude";
 export type WorkspaceStatus = "idle" | "running" | "exited" | "error";
+export type WorkspaceRole = "builder" | "reviewer" | "scout" | "coordinator";
 
 export interface Project {
   id: string;
@@ -15,6 +16,7 @@ export interface Workspace {
   branch: string;
   worktreePath: string;
   agentType: AgentType;
+  role: WorkspaceRole;
   status: WorkspaceStatus;
   sessionId: string | null;
   lastError: string | null;
@@ -87,4 +89,28 @@ export interface McpServerStatus {
   entry: string | null;
   dbPath: string | null;
   message: string | null;
+}
+
+export interface AgentMessage {
+  id: string;
+  projectId: string;
+  fromWorkspaceId: string;
+  toWorkspaceId: string | null;
+  content: string;
+  read: boolean;
+  createdAt: string;
+}
+
+export interface DispatchResult {
+  assigned: Task[];
+  skipped: number;
+  message: string;
+}
+
+export interface MergeResult {
+  workspaceId: string;
+  branch: string;
+  baseBranch: string;
+  merged: boolean;
+  output: string;
 }

@@ -1,15 +1,19 @@
 import { invoke } from "@tauri-apps/api/core";
 import type {
   AgentBinaryInfo,
+  AgentMessage,
   AgentType,
   AppState,
+  DispatchResult,
   KnowledgeEntry,
+  MergeResult,
   McpServerStatus,
   Project,
   Task,
   TaskStatus,
   Workspace,
   WorkspaceDiff,
+  WorkspaceRole,
 } from "./types";
 
 export const api = {
@@ -21,6 +25,7 @@ export const api = {
     projectId: string;
     name: string;
     agentType?: AgentType;
+    role?: WorkspaceRole;
     baseRef?: string;
   }) =>
     invoke<Workspace>("create_workspace", {
@@ -28,6 +33,7 @@ export const api = {
         projectId: args.projectId,
         name: args.name,
         agentType: args.agentType ?? null,
+        role: args.role ?? null,
         baseRef: args.baseRef ?? null,
       },
     }),
@@ -37,6 +43,8 @@ export const api = {
     invoke<void>("delete_workspace", { workspaceId }),
   setWorkspaceAgent: (workspaceId: string, agentType: AgentType) =>
     invoke<Workspace>("set_workspace_agent", { workspaceId, agentType }),
+  setWorkspaceRole: (workspaceId: string, role: WorkspaceRole) =>
+    invoke<Workspace>("set_workspace_role", { workspaceId, role }),
   spawnAgent: (workspaceId: string, cols: number, rows: number) =>
     invoke<Workspace>("spawn_agent", {
       req: { workspaceId, cols, rows },
@@ -109,4 +117,39 @@ export const api = {
   registerWorkspaceMcp: (workspaceId: string) =>
     invoke<string>("register_workspace_mcp", { workspaceId }),
   mcpServerStatus: () => invoke<McpServerStatus>("mcp_server_status"),
+  sendMessage: (args: {
+    projectId: string;
+    fromWorkspaceId: string;
+    toWorkspaceId?: string | null;
+    content: string;
+  }) =>
+    invoke<AgentMessage>("send_message", {
+      req: {
+        projectId: args.projectId,
+        fromWorkspaceId: args.fromWorkspaceId,
+        toWorkspaceId: args.toWorkspaceId ?? null,
+        content: args.content,
+      },
+    }),
+  listMessages: (
+    projectId: string,
+    workspaceId?: string | null,
+    unreadOnly?: boolean,
+  ) =>
+    invoke<AgentMessage[]>("list_messages", {
+      projectId,
+      workspaceId: workspaceId ?? null,
+      unreadOnly: unreadOnly ?? false,
+    }),
+  markMessageRead: (messageId: string) =>
+    invoke<AgentMessage>("mark_message_read", { messageId }),
+  dispatchTasks: (projectId: string) =>
+    invoke<DispatchResult>("dispatch_tasks", { projectId }),
+  submitForReview: (taskId: string, fromWorkspaceId: string) =>
+    invoke<Task>("submit_for_review", { taskId, fromWorkspaceId }),
+  approveAndMerge: (workspaceId: string, taskId?: string | null) =>
+    invoke<MergeResult>("approve_and_merge", {
+      workspaceId,
+      taskId: taskId ?? null,
+    }),
 };

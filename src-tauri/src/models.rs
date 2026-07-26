@@ -47,6 +47,21 @@ pub struct Project {
     pub created_at: DateTime<Utc>,
 }
 
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
+#[serde(rename_all = "snake_case")]
+pub enum WorkspaceRole {
+    Builder,
+    Reviewer,
+    Scout,
+    Coordinator,
+}
+
+impl Default for WorkspaceRole {
+    fn default() -> Self {
+        WorkspaceRole::Builder
+    }
+}
+
 #[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct Workspace {
@@ -56,6 +71,8 @@ pub struct Workspace {
     pub branch: String,
     pub worktree_path: String,
     pub agent_type: AgentType,
+    #[serde(default)]
+    pub role: WorkspaceRole,
     pub status: WorkspaceStatus,
     pub session_id: Option<String>,
     pub last_error: Option<String>,
@@ -109,6 +126,7 @@ pub struct CreateWorkspaceRequest {
     pub project_id: String,
     pub name: String,
     pub agent_type: Option<AgentType>,
+    pub role: Option<WorkspaceRole>,
     pub base_ref: Option<String>,
 }
 
@@ -208,4 +226,43 @@ pub struct McpServerStatus {
     pub entry: Option<String>,
     pub db_path: Option<String>,
     pub message: Option<String>,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct AgentMessage {
+    pub id: String,
+    pub project_id: String,
+    pub from_workspace_id: String,
+    pub to_workspace_id: Option<String>,
+    pub content: String,
+    pub read: bool,
+    pub created_at: String,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct SendMessageRequest {
+    pub project_id: String,
+    pub from_workspace_id: String,
+    pub to_workspace_id: Option<String>,
+    pub content: String,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct DispatchResult {
+    pub assigned: Vec<Task>,
+    pub skipped: usize,
+    pub message: String,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct MergeResult {
+    pub workspace_id: String,
+    pub branch: String,
+    pub base_branch: String,
+    pub merged: bool,
+    pub output: String,
 }

@@ -60,8 +60,15 @@ Branches: `alur/<workspace-name>`
 - MCP server package: `packages/mcp-server` (`pnpm mcp:build`, `pnpm mcp:dev`)
 - Creating a workspace writes `.mcp.json` + `opencode.json` MCP entry into the worktree
 
+## Swarm (Phase 3)
+
+- Workspace roles: builder / reviewer / scout / coordinator
+- Mailbox panel + MCP `send_message` / `read_messages`
+- **Dispatch** assigns unassigned todos to idle builders
+- **Submit review** → notifies reviewers; **Approve & merge** merges branch into default base
+
 ## Phase roadmap
 
 1. **Phase 1** — Terminal shell
-2. **Phase 2** — Shared context MCP server (in progress)
-3. **Phase 3** — Swarm orchestration (roles, mailbox, dispatch)
+2. **Phase 2** — Shared context MCP server
+3. **Phase 3** — Swarm orchestration
