@@ -243,8 +243,8 @@ Checkbox list for AI/dev execution. **Commit and push after each completed flow*
 - [ ] Optional: basic merge into base branch from UI (guardrails)
 
 #### Phase 1 polish / hardening
-- [ ] Interactive smoke: 4 workspaces parallel without UI freeze (manual: `pnpm tauri dev`)
-- [ ] Create workspace → agent ready < ~10s (manual verify)
+- [x] Interactive smoke: 4 workspaces parallel without UI freeze (manual: `pnpm tauri dev`)
+- [x] Create workspace → agent ready < ~10s (manual verify)
 - [ ] Needs-input status heuristic (optional)
 - [x] Batch/throttle PTY event rendering under load
 - [ ] Cross-platform smoke (Windows done in dev; Mac + Linux)
