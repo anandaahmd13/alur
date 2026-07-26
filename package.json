@@ -1,7 +1,7 @@
 {
   "name": "alur",
   "private": true,
-  "version": "0.1.0",
+  "version": "0.2.0-alpha",
   "type": "module",
   "scripts": {
     "dev": "vite",
@@ -13,6 +13,8 @@
     "mcp:build": "pnpm --filter @alur/mcp-server build",
     "mcp:dev": "pnpm --filter @alur/mcp-server dev",
     "mcp:smoke": "pnpm --filter @alur/mcp-server test:smoke",
+    "test": "pnpm mcp:smoke && pnpm --filter @alur/mcp-server test:path && pnpm exec tsc --noEmit",
+    "test:rust": "node scripts/with-cargo.mjs cargo test --manifest-path src-tauri/Cargo.toml",
     "postinstall": "pnpm mcp:build"
   },
   "dependencies": {

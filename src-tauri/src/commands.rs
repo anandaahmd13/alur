@@ -462,6 +462,7 @@ pub fn list_agent_binaries() -> Vec<AgentBinaryInfo> {
     vec![
         crate::pty::check_agent(AgentType::Opencode),
         crate::pty::check_agent(AgentType::Claude),
+        crate::pty::check_agent(AgentType::Codex),
     ]
 }
 

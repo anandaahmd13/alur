@@ -215,11 +215,15 @@ export function TerminalPane({ workspace, active, onFocus }: Props) {
             value={workspace.agentType}
             disabled={workspace.status === "running"}
             onChange={(e) =>
-              void setAgent(workspace.id, e.target.value as "opencode" | "claude")
+              void setAgent(
+                workspace.id,
+                e.target.value as "opencode" | "claude" | "codex",
+              )
             }
           >
             <option value="opencode">OpenCode</option>
             <option value="claude">Claude</option>
+            <option value="codex">Codex</option>
           </select>
           {workspace.status === "running" ? (
             <button

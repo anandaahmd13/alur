@@ -298,6 +298,9 @@ Checkbox list for AI/dev execution. **Commit and push after each completed flow*
 - [x] E2E: create task → build → review → merge, minimal manual steps
 
 ### Post-v1 / roadmap (not Phase 1–3)
-- [ ] Codex CLI / Cursor CLI support
+- [x] Codex CLI support (PATH spawn + picker; deep integration later)
+- [ ] Cursor CLI support
 - [ ] Final product name (if not Alur)
-- [ ] Public alpha packaging + release notes
+- [x] Public alpha packaging docs + release notes (`RELEASE.md`, `CHANGELOG.md`)
+- [x] CI (frontend/MCP + Rust check/test)
+- [x] Merge safety preflight (dirty tree / in-progress merge / conflict probe)

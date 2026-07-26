@@ -1,4 +1,4 @@
-export type AgentType = "opencode" | "claude";
+export type AgentType = "opencode" | "claude" | "codex";
 export type WorkspaceStatus = "idle" | "running" | "exited" | "error";
 export type WorkspaceRole = "builder" | "reviewer" | "scout" | "coordinator";
 

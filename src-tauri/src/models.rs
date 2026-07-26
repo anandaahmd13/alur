@@ -6,6 +6,7 @@ use serde::{Deserialize, Serialize};
 pub enum AgentType {
     Opencode,
     Claude,
+    Codex,
 }
 
 impl AgentType {
@@ -13,6 +14,7 @@ impl AgentType {
         match self {
             AgentType::Opencode => "opencode",
             AgentType::Claude => "claude",
+            AgentType::Codex => "codex",
         }
     }
 }

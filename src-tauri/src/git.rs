@@ -186,11 +186,59 @@ pub fn branch_name(workspace_name: &str) -> String {
     format!("alur/{}", sanitize_name(workspace_name))
 }
 
+/// Preflight checks before merging a workspace branch into the primary repo.
+pub fn merge_preflight(repo_path: &Path, branch: &str, base: &str) -> Result<()> {
+    if branch == base {
+        bail!("Cannot merge branch into itself ({branch})");
+    }
+
+    // Branch must exist
+    run_git(repo_path, &["rev-parse", "--verify", branch])
+        .with_context(|| format!("branch not found: {branch}"))?;
+
+    // Primary worktree must be clean (no staged/unstaged changes)
+    let dirty = run_git(repo_path, &["status", "--porcelain"])?;
+    if !dirty.trim().is_empty() {
+        bail!(
+            "Primary repo worktree is dirty. Commit or stash changes in {} before merge.\n{}",
+            repo_path.display(),
+            dirty.trim()
+        );
+    }
+
+    // Must not be in the middle of a merge/rebase
+    if repo_path.join(".git/MERGE_HEAD").exists()
+        || repo_path.join(".git/rebase-merge").exists()
+        || repo_path.join(".git/rebase-apply").exists()
+    {
+        bail!("Repo has an in-progress merge or rebase. Finish or abort it first.");
+    }
+
+    // Fast conflict probe: merge-tree if available, else skip
+    if let Ok(base_oid) = run_git(repo_path, &["merge-base", base, branch]) {
+        let base_oid = base_oid.trim();
+        if let Ok(tree) = run_git(
+            repo_path,
+            &["merge-tree", base_oid, base, branch],
+        ) {
+            if tree.contains("<<<<<<<") || tree.contains("changed in both") {
+                bail!(
+                    "Merge would conflict between {branch} and {base}. Resolve manually or rebase first."
+                );
+            }
+        }
+    }
+
+    Ok(())
+}
+
 /// Merge workspace branch into base branch from the main repo worktree.
 pub fn merge_branch(repo_path: &Path, branch: &str, base_ref: Option<&str>) -> Result<String> {
     let base = base_ref
         .map(|s| s.to_string())
         .unwrap_or(default_branch(repo_path)?);
+
+    merge_preflight(repo_path, branch, &base)?;
 
     // Ensure we're on base in the primary worktree
     let current = run_git(repo_path, &["rev-parse", "--abbrev-ref", "HEAD"])?;
@@ -199,8 +247,25 @@ pub fn merge_branch(repo_path: &Path, branch: &str, base_ref: Option<&str>) -> R
             .with_context(|| format!("checkout {base}"))?;
     }
 
-    let out = run_git(repo_path, &["merge", "--no-ff", "-m", &format!("alur: merge {branch}"), branch])
-        .with_context(|| format!("merge {branch} into {base}"))?;
+    // Re-check clean after checkout
+    let dirty = run_git(repo_path, &["status", "--porcelain"])?;
+    if !dirty.trim().is_empty() {
+        bail!("Worktree became dirty after checkout {base}");
+    }
+
+    let out = run_git(
+        repo_path,
+        &[
+            "merge",
+            "--no-ff",
+            "--no-edit",
+            "-m",
+            &format!("alur: merge {branch}"),
+            branch,
+        ],
+    )
+    .with_context(|| format!("merge {branch} into {base}"))?;
+
     Ok(format!("Merged {branch} → {base}\n{out}"))
 }
 

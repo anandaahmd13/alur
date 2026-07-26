@@ -1,28 +1,36 @@
 # Alur
 
-Multi-agent parallel coding orchestrator — run OpenCode / Claude Code sessions in isolated git worktrees from one desktop dashboard.
+Multi-agent parallel coding orchestrator — run OpenCode / Claude Code / Codex sessions in isolated git worktrees from one desktop dashboard, with shared tasks, knowledge, mailbox, and review/merge.
 
-**Status:** Phase 1 (Terminal Shell)  
-**Stack:** Tauri 2 · React · TypeScript · Tailwind · portable-pty · xterm.js  
+**Status:** v0.2.0-alpha (Phase 1–3)  
+**Stack:** Tauri 2 · React · TypeScript · Tailwind · portable-pty · xterm.js · MCP + SQLite  
 **License:** MIT
 
-## Features (Phase 1)
+## Features
 
-- Open a git repo and create multiple workspaces
-- Each workspace = `git worktree` + branch `alur/<name>`
-- Multi-pane terminal grid (xterm.js) with coalesced PTY rendering
-- Agent picker: OpenCode (default) or Claude Code
-- Per-workspace git diff viewer
-- Open worktree folder in OS file manager
-- Clear exit/error status when agent/auth fails
+### Phase 1 — Terminal shell
+- Multi-pane terminal grid (xterm.js, coalesced PTY I/O)
+- Git worktree isolation (`alur/<name>` under `.alur/`)
+- Agent picker: OpenCode, Claude Code, Codex
+- Diff viewer, open folder, exit/error UX
+
+### Phase 2 — Shared context
+- Local MCP server (`packages/mcp-server`)
+- Shared SQLite tasks + project knowledge
+- Auto MCP config per worktree (`.mcp.json`, `opencode.json`)
+
+### Phase 3 — Swarm
+- Roles: builder / reviewer / scout / coordinator
+- Mailbox (UI + MCP)
+- Dispatch, submit review, approve & merge (with safety preflight)
 
 ## Prerequisites
 
-- Node.js 20+
-- pnpm
+- Node.js 22+ recommended (20+ minimum; MCP uses `node:sqlite`)
+- pnpm 9+
 - Rust (stable) + platform C toolchain (MSVC Build Tools on Windows)
 - Git
-- [OpenCode](https://opencode.ai) and/or Claude Code on PATH
+- OpenCode and/or Claude Code / Codex on PATH
 
 ## Develop
 
@@ -31,20 +39,30 @@ pnpm install
 pnpm tauri dev
 ```
 
-Requires Rust (`cargo` on PATH). If you just installed rustup, **open a new terminal**, or use:
+If Rust was just installed, open a **new** terminal or:
 
 ```powershell
 $env:Path = "$env:USERPROFILE\.cargo\bin;" + $env:Path
 pnpm tauri dev
 ```
 
-`pnpm tauri` auto-prepends `~/.cargo/bin` via `scripts/with-cargo.mjs`.
+`pnpm tauri` prepends `~/.cargo/bin` via `scripts/with-cargo.mjs`.
 
-## Build
+## Test
 
 ```bash
+pnpm test          # MCP smoke + path + frontend tsc
+pnpm test:rust     # cargo test in src-tauri
+```
+
+## Build (alpha package)
+
+```bash
+pnpm mcp:build
 pnpm tauri build
 ```
+
+See [RELEASE.md](./RELEASE.md) for alpha install notes and limitations.
 
 ## Worktree layout
 
@@ -54,21 +72,22 @@ pnpm tauri build
 
 Branches: `alur/<workspace-name>`
 
-## Shared context (Phase 2)
+## Data
 
-- Tasks + knowledge live in SQLite: `%APPDATA%/com.alur.app/alur.db` on Windows (override `ALUR_DB_PATH`)
-- MCP server package: `packages/mcp-server` (`pnpm mcp:build`, `pnpm mcp:dev`)
-- Creating a workspace writes `.mcp.json` + `opencode.json` MCP entry into the worktree
+- App state: platform data dir / `com.alur.app/state.json`
+- Tasks / knowledge / mailbox: `com.alur.app/alur.db`  
+  - Windows: `%APPDATA%\com.alur.app\alur.db`  
+  - Override: `ALUR_DB_PATH`
 
-## Swarm (Phase 3)
+## Docs
 
-- Workspace roles: builder / reviewer / scout / coordinator
-- Mailbox panel + MCP `send_message` / `read_messages`
-- **Dispatch** assigns unassigned todos to idle builders
-- **Submit review** → notifies reviewers; **Approve & merge** merges branch into default base
+- [PRD](./PRD%20alur%20-%20multi%20agent%20orchestrator.md)
+- [Changelog](./CHANGELOG.md)
+- [Release notes](./RELEASE.md)
+- [MCP server](./packages/mcp-server/README.md)
 
-## Phase roadmap
+## Roadmap (post-v1)
 
-1. **Phase 1** — Terminal shell
-2. **Phase 2** — Shared context MCP server
-3. **Phase 3** — Swarm orchestration
+- Deeper Codex / Cursor CLI integration
+- Final product name
+- Broader cross-platform smoke + signed installers
