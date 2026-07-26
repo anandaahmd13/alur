@@ -323,13 +323,27 @@ function assertTransition(from: TaskStatus, to: TaskStatus) {
 
 export function defaultDbPath(): string {
   if (process.env.ALUR_DB_PATH) return process.env.ALUR_DB_PATH;
+  // Match Rust `dirs::data_dir()`:
+  // - Windows: %APPDATA% (Roaming)
+  // - Linux: $XDG_DATA_HOME or ~/.local/share
+  // - macOS: ~/Library/Application Support
   const base =
-    process.env.LOCALAPPDATA ||
+    process.env.APPDATA ||
     process.env.XDG_DATA_HOME ||
-    path.join(
-      process.env.HOME || process.env.USERPROFILE || ".",
-      ".local",
-      "share",
-    );
+    (process.platform === "darwin"
+      ? path.join(
+          process.env.HOME || process.env.USERPROFILE || ".",
+          "Library",
+          "Application Support",
+        )
+      : path.join(
+          process.env.HOME || process.env.USERPROFILE || ".",
+          ".local",
+          "share",
+        )) ||
+    process.env.LOCALAPPDATA;
+  if (!base) {
+    return path.join(".", "com.alur.app", "alur.db");
+  }
   return path.join(base, "com.alur.app", "alur.db");
 }

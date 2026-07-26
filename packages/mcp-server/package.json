@@ -12,7 +12,8 @@
     "dev": "tsx src/index.ts",
     "start": "node dist/index.js",
     "typecheck": "tsc -p tsconfig.json --noEmit",
-    "test:smoke": "tsx src/smoke.ts"
+    "test:smoke": "tsx src/smoke.ts",
+    "test:path": "tsx src/path_test.ts"
   },
   "engines": {
     "node": ">=22"

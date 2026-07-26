@@ -13,10 +13,14 @@ pub struct TaskStore {
 impl TaskStore {
     pub fn open() -> Result<Self> {
         let path = shared_db_path()?;
+        Self::open_at(&path)
+    }
+
+    pub fn open_at(path: &std::path::Path) -> Result<Self> {
         if let Some(parent) = path.parent() {
             std::fs::create_dir_all(parent)?;
         }
-        let conn = Connection::open(&path)
+        let conn = Connection::open(path)
             .with_context(|| format!("open sqlite {}", path.display()))?;
         conn.execute_batch(
             "PRAGMA journal_mode = WAL;
@@ -333,4 +337,111 @@ fn map_knowledge_row(row: &rusqlite::Row<'_>) -> rusqlite::Result<crate::models:
         created_at: row.get(4)?,
         updated_at: row.get(5)?,
     })
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use std::time::{SystemTime, UNIX_EPOCH};
+
+    fn tmp_db() -> PathBuf {
+        let n = SystemTime::now()
+            .duration_since(UNIX_EPOCH)
+            .unwrap()
+            .as_nanos();
+        std::env::temp_dir().join(format!("alur-task-test-{n}.db"))
+    }
+
+    #[test]
+    fn task_lifecycle_and_knowledge() {
+        let path = tmp_db();
+        let store = TaskStore::open_at(&path).expect("open");
+        let task = store
+            .create_task(CreateTaskRequest {
+                project_id: "p1".into(),
+                title: "Test".into(),
+                description: Some("d".into()),
+                acceptance_criteria: Some("ok".into()),
+                status: None,
+                workspace_id: None,
+            })
+            .expect("create");
+        assert_eq!(task.status, TaskStatus::Todo);
+
+        let updated = store
+            .update_task(UpdateTaskRequest {
+                id: task.id.clone(),
+                title: None,
+                description: None,
+                acceptance_criteria: None,
+                status: Some(TaskStatus::InProgress),
+                workspace_id: Some("ws1".into()),
+                clear_workspace: false,
+            })
+            .expect("progress");
+        assert_eq!(updated.status, TaskStatus::InProgress);
+        assert_eq!(updated.workspace_id.as_deref(), Some("ws1"));
+
+        let bad = store.update_task(UpdateTaskRequest {
+            id: task.id.clone(),
+            title: None,
+            description: None,
+            acceptance_criteria: None,
+            status: Some(TaskStatus::Done),
+            workspace_id: None,
+            clear_workspace: false,
+        });
+        assert!(bad.is_err(), "skip in_review should fail");
+
+        store
+            .update_task(UpdateTaskRequest {
+                id: task.id.clone(),
+                title: None,
+                description: None,
+                acceptance_criteria: None,
+                status: Some(TaskStatus::InReview),
+                workspace_id: None,
+                clear_workspace: false,
+            })
+            .expect("review");
+        store
+            .update_task(UpdateTaskRequest {
+                id: task.id.clone(),
+                title: None,
+                description: None,
+                acceptance_criteria: None,
+                status: Some(TaskStatus::Done),
+                workspace_id: None,
+                clear_workspace: false,
+            })
+            .expect("done");
+
+        let k = store
+            .upsert_knowledge("p1", "arch", "hexagonal")
+            .expect("knowledge");
+        assert_eq!(k.key, "arch");
+        let list = store.list_knowledge("p1").expect("list k");
+        assert_eq!(list.len(), 1);
+
+        let empty = store.create_task(CreateTaskRequest {
+            project_id: "p1".into(),
+            title: "   ".into(),
+            description: None,
+            acceptance_criteria: None,
+            status: None,
+            workspace_id: None,
+        });
+        assert!(empty.is_err());
+
+        let _ = std::fs::remove_file(&path);
+        let _ = std::fs::remove_file(format!("{}-wal", path.display()));
+        let _ = std::fs::remove_file(format!("{}-shm", path.display()));
+    }
+
+    #[test]
+    fn shared_db_path_uses_data_dir() {
+        std::env::remove_var("ALUR_DB_PATH");
+        let p = shared_db_path().expect("path");
+        assert!(p.ends_with(std::path::Path::new("com.alur.app").join("alur.db")));
+    }
 }

@@ -20,9 +20,11 @@ Local MCP server for Alur shared context (Phase 2).
 
 SQLite via Node `node:sqlite` (Node 22+).
 
-Default path:
+Default path (matches Tauri `dirs::data_dir()`):
 
-- Windows: `%LOCALAPPDATA%\com.alur.app\alur.db`
+- Windows: `%APPDATA%\com.alur.app\alur.db` (Roaming)
+- macOS: `~/Library/Application Support/com.alur.app/alur.db`
+- Linux: `~/.local/share/com.alur.app/alur.db`
 - Override: `ALUR_DB_PATH`
 
 ## Run
