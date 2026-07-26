@@ -180,3 +180,124 @@ Message { id, fromWorkspaceId, toWorkspaceId, content, timestamp }
 - **M2:** Phase 1.4–1.5 (agent picker + diff viewer) — usable daily driver
 - **M3:** Phase 2 lengkap (shared task layer) — v0.2 public alpha
 - **M4:** Phase 3 lengkap (swarm orchestration) — v1.0 public release
+
+---
+
+## 10. Implementation Backlog
+
+Checkbox list for AI/dev execution. **Commit and push after each completed flow** (only if build/run is green — no push while broken).
+
+### Workflow rules
+- [x] Commit + push only when compile/smoke OK
+- [x] Do not push with known errors/bugs
+- [ ] Restore/keep this PRD in repo across scaffolds
+
+### Phase 0 — Prerequisites
+- [x] Install Rust toolchain (rustup)
+- [x] Verify Node + pnpm + Git
+- [x] Remote: `https://github.com/anandaahmd13/alur`
+
+### Phase 1 — Terminal Shell (Foundation)
+
+#### 1.0 Scaffold
+- [x] Tauri 2 + React + TypeScript + Vite + pnpm
+- [x] Tailwind CSS
+- [x] App shell (sidebar + main + dark UI)
+- [x] README + `.gitignore`
+
+#### 1.1 Single Pane MVP
+- [x] Rust `portable-pty` session manager
+- [x] Tauri commands: create / write / resize / kill PTY
+- [x] Stream PTY output via events → frontend
+- [x] xterm.js pane + FitAddon
+- [x] Open project folder (git repo dialog)
+- [x] Spawn agent CLI in workspace cwd (default OpenCode)
+
+#### 1.2 Workspace & Git Worktree
+- [x] Sidebar workspace list
+- [x] Create workspace → `git worktree add` + branch `alur/<name>`
+- [x] Worktree path: `{repoParent}/.alur/{repoName}/{workspaceName}`
+- [x] Archive workspace
+- [x] Delete workspace (remove worktree + branch)
+- [x] Persist projects/workspaces to local state JSON
+
+#### 1.3 Multi-Pane Grid
+- [x] Grid layout (1 / 2 / 3 columns)
+- [x] Independent panes (focus, scroll, resize → PTY resize)
+- [x] Status indicator per pane (idle / running / exited / error)
+- [x] Start / Stop agent per pane
+
+#### 1.4 Agent Picker
+- [x] Per-workspace dropdown: OpenCode | Claude Code
+- [x] Detect binary availability (`where` / `which`)
+- [x] Windows: spawn via `cmd /C` for npm `.cmd` shims
+- [ ] Optional agent args/model flags in settings (reuse CLI auth; no API keys in Alur)
+- [ ] Surface auth/token-expired UX (defer to CLI; show exit/error clearly)
+
+#### 1.5 Diff Viewer
+- [x] Git status + per-file patch for workspace worktree
+- [x] Diff panel UI (file list + highlighted unified diff)
+- [x] Copy branch name
+- [x] Suggest `gh pr create --head <branch>`
+- [ ] Optional: open worktree in OS file manager
+- [ ] Optional: basic merge into base branch from UI (guardrails)
+
+#### Phase 1 polish / hardening
+- [ ] Interactive smoke: 4 workspaces parallel without UI freeze
+- [ ] Create workspace → agent ready < ~10s
+- [ ] Needs-input status heuristic (optional)
+- [ ] Batch/throttle PTY event rendering under load
+- [ ] Cross-platform smoke (Windows done in dev; Mac + Linux)
+- [ ] License file (MIT or Apache-2.0 — open question)
+
+### Phase 2 — Shared Context (MCP Server)
+
+#### 2.1 Local MCP server skeleton
+- [ ] Package: Node.js/TypeScript MCP server
+- [ ] SQLite storage (local file)
+- [ ] Tools: `list_tasks`, `create_task`, `claim_task`, `update_task_status`
+- [ ] Manual connect docs for Claude Code / OpenCode
+
+#### 2.2 Task lifecycle
+- [ ] Status: `todo → in-progress → in-review → done`
+- [ ] Fields: title, description, acceptance criteria, assigned workspace
+- [ ] Create/edit tasks from Alur UI
+- [ ] Agent can claim + update status via MCP
+
+#### 2.3 Auto-registration per workspace
+- [ ] On workspace create, auto-wire MCP config for that worktree
+- [ ] Scope tasks per project / workspace
+- [ ] No manual MCP setup for new workspaces
+
+#### 2.4 Project knowledge store
+- [ ] Shared notes/context store (SQLite)
+- [ ] MCP tools: read/write/query knowledge
+- [ ] Agents can fetch acceptance criteria / project notes without paste
+
+### Phase 3 — Orchestration (Swarm)
+
+#### 3.1 Roles
+- [ ] Roles: `builder`, `reviewer`, `scout`, `coordinator`
+- [ ] Assign role per workspace (UI)
+- [ ] Persist role on workspace model
+
+#### 3.2 Shared mailbox
+- [ ] MCP tools: `send_message`, `read_messages`
+- [ ] Message log visible in Alur UI
+- [ ] Builder → reviewer handoff example works E2E
+
+#### 3.3 Auto-dispatch
+- [ ] Queue of unassigned tasks
+- [ ] Assign idle workspace by role match
+- [ ] Coordinator path (auto or semi-auto)
+
+#### 3.4 Review & merge workflow
+- [ ] Notify reviewer when task/worktree `in-review`
+- [ ] Approve from UI
+- [ ] Trigger merge (or PR) with safety checks
+- [ ] E2E: create task → build → review → merge, minimal manual steps
+
+### Post-v1 / roadmap (not Phase 1–3)
+- [ ] Codex CLI / Cursor CLI support
+- [ ] Final product name (if not Alur)
+- [ ] Public alpha packaging + release notes
