@@ -9,7 +9,10 @@
     "preview": "vite preview",
     "tauri": "node scripts/with-cargo.mjs tauri",
     "tauri:dev": "node scripts/with-cargo.mjs tauri dev",
-    "tauri:build": "node scripts/with-cargo.mjs tauri build"
+    "tauri:build": "node scripts/with-cargo.mjs tauri build",
+    "mcp:build": "pnpm --filter @alur/mcp-server build",
+    "mcp:dev": "pnpm --filter @alur/mcp-server dev",
+    "mcp:smoke": "pnpm --filter @alur/mcp-server test:smoke"
   },
   "dependencies": {
     "@tauri-apps/api": "^2",

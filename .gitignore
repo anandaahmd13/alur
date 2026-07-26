@@ -26,6 +26,12 @@ dist-ssr
 # Rust / Tauri
 src-tauri/target
 
+# MCP package build
+packages/mcp-server/dist
+*.db
+*.db-wal
+*.db-shm
+
 # OS
 Thumbs.db
 
