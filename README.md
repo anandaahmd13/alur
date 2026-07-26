@@ -3,15 +3,18 @@
 Multi-agent parallel coding orchestrator — run OpenCode / Claude Code sessions in isolated git worktrees from one desktop dashboard.
 
 **Status:** Phase 1 (Terminal Shell)  
-**Stack:** Tauri 2 · React · TypeScript · Tailwind · portable-pty · xterm.js
+**Stack:** Tauri 2 · React · TypeScript · Tailwind · portable-pty · xterm.js  
+**License:** MIT
 
 ## Features (Phase 1)
 
 - Open a git repo and create multiple workspaces
 - Each workspace = `git worktree` + branch `alur/<name>`
-- Multi-pane terminal grid (xterm.js)
+- Multi-pane terminal grid (xterm.js) with coalesced PTY rendering
 - Agent picker: OpenCode (default) or Claude Code
 - Per-workspace git diff viewer
+- Open worktree folder in OS file manager
+- Clear exit/error status when agent/auth fails
 
 ## Prerequisites
 

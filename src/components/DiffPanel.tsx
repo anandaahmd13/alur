@@ -1,3 +1,4 @@
+import { openPath } from "@tauri-apps/plugin-opener";
 import { useAppStore } from "../stores/appStore";
 
 export function DiffPanel() {
@@ -5,11 +6,24 @@ export function DiffPanel() {
   const diff = useAppStore((s) => s.diff);
   const setShowDiff = useAppStore((s) => s.setShowDiff);
   const loadDiff = useAppStore((s) => s.loadDiff);
+  const workspaces = useAppStore((s) => s.workspaces);
+  const setError = useAppStore((s) => s.setError);
 
   if (!showDiff || !diff) return null;
 
+  const workspace = workspaces.find((w) => w.id === diff.workspaceId);
+
   const copyBranch = async () => {
     await navigator.clipboard.writeText(diff.branch);
+  };
+
+  const openFolder = async () => {
+    if (!workspace) return;
+    try {
+      await openPath(workspace.worktreePath);
+    } catch (e) {
+      setError(String(e));
+    }
   };
 
   return (
@@ -31,6 +45,14 @@ export function DiffPanel() {
         >
           Copy branch
         </button>
+        {workspace && (
+          <button
+            className="rounded bg-zinc-800 px-2 py-1 text-xs hover:bg-zinc-700"
+            onClick={() => void openFolder()}
+          >
+            Folder
+          </button>
+        )}
         <button
           className="rounded bg-zinc-800 px-2 py-1 text-xs hover:bg-zinc-700"
           onClick={() => setShowDiff(false)}

@@ -37,7 +37,11 @@ interface AppStore extends AppState, UiState {
   setGridCols: (cols: 1 | 2 | 3) => void;
   setError: (error: string | null) => void;
   applyWorkspace: (workspace: Workspace) => void;
-  onSessionExit: (sessionId: string, workspaceId: string | null) => Promise<void>;
+  onSessionExit: (
+    sessionId: string,
+    workspaceId: string | null,
+    code: number | null,
+  ) => Promise<void>;
 }
 
 const emptyState: AppState = {
@@ -162,8 +166,8 @@ export const useAppStore = create<AppStore>((set, get) => ({
     }
   },
 
-  onSessionExit: async (sessionId, workspaceId) => {
-    await api.markSessionExited(sessionId, workspaceId);
+  onSessionExit: async (sessionId, workspaceId, code) => {
+    await api.markSessionExited(sessionId, workspaceId, code);
     await get().refresh();
   },
 }));

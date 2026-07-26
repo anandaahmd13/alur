@@ -43,8 +43,12 @@ export const api = {
     invoke<void>("pty_write", { sessionId, dataIn: data }),
   ptyResize: (sessionId: string, cols: number, rows: number) =>
     invoke<void>("pty_resize", { sessionId, cols, rows }),
-  markSessionExited: (sessionId: string, workspaceId: string | null) =>
-    invoke<void>("mark_session_exited", { sessionId, workspaceId }),
+  markSessionExited: (
+    sessionId: string,
+    workspaceId: string | null,
+    code: number | null,
+  ) =>
+    invoke<void>("mark_session_exited", { sessionId, workspaceId, code }),
   getWorkspaceDiff: (workspaceId: string) =>
     invoke<WorkspaceDiff>("get_workspace_diff", { workspaceId }),
   listAgentBinaries: () => invoke<AgentBinaryInfo[]>("list_agent_binaries"),

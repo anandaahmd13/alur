@@ -2,6 +2,7 @@ import { useEffect, useRef } from "react";
 import { Terminal } from "@xterm/xterm";
 import { FitAddon } from "@xterm/addon-fit";
 import { listen, type UnlistenFn } from "@tauri-apps/api/event";
+import { openPath } from "@tauri-apps/plugin-opener";
 import { api } from "../lib/api";
 import type { PtyDataEvent, Workspace } from "../lib/types";
 import { useAppStore } from "../stores/appStore";
@@ -29,6 +30,7 @@ export function TerminalPane({ workspace, active, onFocus }: Props) {
   const setAgent = useAppStore((s) => s.setAgent);
   const loadDiff = useAppStore((s) => s.loadDiff);
   const setError = useAppStore((s) => s.setError);
+  const agents = useAppStore((s) => s.agents);
 
   useEffect(() => {
     sessionRef.current = workspace.sessionId;
@@ -48,6 +50,7 @@ export function TerminalPane({ workspace, active, onFocus }: Props) {
         selectionBackground: "#3f3f46",
       },
       allowProposedApi: true,
+      scrollback: 5000,
     });
     const fit = new FitAddon();
     term.loadAddon(fit);
@@ -79,16 +82,34 @@ export function TerminalPane({ workspace, active, onFocus }: Props) {
     };
   }, []);
 
+  // Coalesce PTY chunks to one xterm write per animation frame (multi-pane load).
   useEffect(() => {
     let unlisten: UnlistenFn | undefined;
+    let buffer = "";
+    let raf: number | null = null;
+
+    const flush = () => {
+      raf = null;
+      if (!buffer) return;
+      const chunk = buffer;
+      buffer = "";
+      termRef.current?.write(chunk);
+    };
+
     void listen<PtyDataEvent>("pty-data", (event) => {
       if (event.payload.sessionId !== sessionRef.current) return;
-      termRef.current?.write(decodeBase64(event.payload.data));
+      buffer += decodeBase64(event.payload.data);
+      if (raf == null) {
+        raf = requestAnimationFrame(flush);
+      }
     }).then((fn) => {
       unlisten = fn;
     });
+
     return () => {
       unlisten?.();
+      if (raf != null) cancelAnimationFrame(raf);
+      if (buffer) termRef.current?.write(buffer);
     };
   }, []);
 
@@ -97,6 +118,12 @@ export function TerminalPane({ workspace, active, onFocus }: Props) {
   }, [active]);
 
   const handleStart = async () => {
+    const info = agents.find((a) => a.agentType === workspace.agentType);
+    if (info && !info.available) {
+      const msg = `${workspace.agentType} not found on PATH. Install the CLI and restart Alur.`;
+      setError(msg);
+      return;
+    }
     try {
       fitRef.current?.fit();
       const cols = termRef.current?.cols ?? 80;
@@ -119,6 +146,14 @@ export function TerminalPane({ workspace, active, onFocus }: Props) {
     }
   };
 
+  const handleOpenFolder = async () => {
+    try {
+      await openPath(workspace.worktreePath);
+    } catch (e) {
+      setError(String(e));
+    }
+  };
+
   const statusColor =
     workspace.status === "running"
       ? "bg-emerald-400"
@@ -128,6 +163,15 @@ export function TerminalPane({ workspace, active, onFocus }: Props) {
           ? "bg-amber-400"
           : "bg-zinc-500";
 
+  const statusLabel =
+    workspace.status === "running"
+      ? "running"
+      : workspace.status === "error"
+        ? "error"
+        : workspace.status === "exited"
+          ? "exited"
+          : "idle";
+
   return (
     <div
       className={`flex min-h-0 min-w-0 flex-col overflow-hidden rounded-lg border ${
@@ -136,9 +180,15 @@ export function TerminalPane({ workspace, active, onFocus }: Props) {
       onMouseDown={onFocus}
     >
       <div className="flex items-center gap-2 border-b border-zinc-800 px-2 py-1.5 text-xs">
-        <span className={`h-2 w-2 rounded-full ${statusColor}`} />
+        <span
+          className={`h-2 w-2 shrink-0 rounded-full ${statusColor}`}
+          title={statusLabel}
+        />
         <span className="font-medium text-zinc-200">{workspace.name}</span>
         <span className="truncate text-zinc-500">{workspace.branch}</span>
+        <span className="hidden text-[10px] uppercase tracking-wide text-zinc-600 sm:inline">
+          {statusLabel}
+        </span>
         <div className="ml-auto flex items-center gap-1">
           <select
             className="rounded border border-zinc-700 bg-zinc-900 px-1.5 py-0.5 text-[11px] text-zinc-300"
@@ -171,6 +221,13 @@ export function TerminalPane({ workspace, active, onFocus }: Props) {
             onClick={() => void loadDiff(workspace.id)}
           >
             Diff
+          </button>
+          <button
+            className="rounded bg-zinc-800 px-2 py-0.5 hover:bg-zinc-700"
+            title="Open worktree folder"
+            onClick={() => void handleOpenFolder()}
+          >
+            Folder
           </button>
         </div>
       </div>

@@ -200,6 +200,37 @@ pub fn spawn_agent(
         return Err("Workspace is archived".into());
     }
 
+    if !Path::new(&workspace.worktree_path).exists() {
+        let msg = format!(
+            "Worktree missing: {}. Delete and recreate this workspace.",
+            workspace.worktree_path
+        );
+        let _ = data.store.update(|state| {
+            if let Some(ws) = state.workspaces.iter_mut().find(|w| w.id == req.workspace_id) {
+                ws.status = WorkspaceStatus::Error;
+                ws.last_error = Some(msg.clone());
+                ws.session_id = None;
+            }
+        });
+        return Err(msg);
+    }
+
+    let agent_info = crate::pty::check_agent(workspace.agent_type.clone());
+    if !agent_info.available {
+        let cmd = workspace.agent_type.command();
+        let msg = format!(
+            "{cmd} not found on PATH. Install the CLI, ensure it works in a terminal, then restart Alur."
+        );
+        let _ = data.store.update(|state| {
+            if let Some(ws) = state.workspaces.iter_mut().find(|w| w.id == req.workspace_id) {
+                ws.status = WorkspaceStatus::Error;
+                ws.last_error = Some(msg.clone());
+                ws.session_id = None;
+            }
+        });
+        return Err(msg);
+    }
+
     if let Some(old) = &workspace.session_id {
         data.pty.kill(old);
     }
@@ -216,7 +247,11 @@ pub fn spawn_agent(
             req.rows,
         )
         .map_err(|e| {
-            let msg = e.to_string();
+            let msg = format!(
+                "Failed to start {}: {}. If auth expired, re-login in the CLI and try again.",
+                workspace.agent_type.command(),
+                e
+            );
             let _ = data.store.update(|state| {
                 if let Some(ws) = state.workspaces.iter_mut().find(|w| w.id == req.workspace_id) {
                     ws.status = WorkspaceStatus::Error;
@@ -254,6 +289,7 @@ pub fn stop_agent(data: State<'_, AppData>, workspace_id: String) -> Result<Work
                 .ok_or_else(|| "Workspace not found".to_string())?;
             ws.session_id = None;
             ws.status = WorkspaceStatus::Idle;
+            ws.last_error = None;
             Ok(ws.clone())
         })
         .map_err(|e| e.to_string())?
@@ -281,23 +317,40 @@ pub fn mark_session_exited(
     data: State<'_, AppData>,
     session_id: String,
     workspace_id: Option<String>,
+    code: Option<u32>,
 ) -> Result<(), String> {
     data.pty.kill(&session_id);
     data.store
         .update(|state| {
+            let apply = |ws: &mut Workspace| {
+                if ws.session_id.as_deref() != Some(&session_id) {
+                    return;
+                }
+                ws.session_id = None;
+                match code {
+                    Some(0) | None => {
+                        ws.status = WorkspaceStatus::Exited;
+                        // keep last_error if any; clear only on clean exit
+                        if code == Some(0) {
+                            ws.last_error = None;
+                        }
+                    }
+                    Some(c) => {
+                        ws.status = WorkspaceStatus::Error;
+                        ws.last_error = Some(format!(
+                            "Agent exited with code {c}. If auth expired, re-login in the CLI and Start again."
+                        ));
+                    }
+                }
+            };
+
             if let Some(ws_id) = workspace_id {
                 if let Some(ws) = state.workspaces.iter_mut().find(|w| w.id == ws_id) {
-                    if ws.session_id.as_deref() == Some(&session_id) {
-                        ws.session_id = None;
-                        ws.status = WorkspaceStatus::Exited;
-                    }
+                    apply(ws);
                 }
             } else {
                 for ws in state.workspaces.iter_mut() {
-                    if ws.session_id.as_deref() == Some(&session_id) {
-                        ws.session_id = None;
-                        ws.status = WorkspaceStatus::Exited;
-                    }
+                    apply(ws);
                 }
             }
         })

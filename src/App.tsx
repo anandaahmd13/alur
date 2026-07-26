@@ -20,7 +20,11 @@ function App() {
   useEffect(() => {
     let unlisten: (() => void) | undefined;
     void listen<PtyExitEvent>("pty-exit", (event) => {
-      void onSessionExit(event.payload.sessionId, event.payload.workspaceId);
+      void onSessionExit(
+        event.payload.sessionId,
+        event.payload.workspaceId,
+        event.payload.code,
+      );
     }).then((fn) => {
       unlisten = fn;
     });

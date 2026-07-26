@@ -190,7 +190,7 @@ Checkbox list for AI/dev execution. **Commit and push after each completed flow*
 ### Workflow rules
 - [x] Commit + push only when compile/smoke OK
 - [x] Do not push with known errors/bugs
-- [ ] Restore/keep this PRD in repo across scaffolds
+- [x] Restore/keep this PRD in repo across scaffolds
 
 ### Phase 0 — Prerequisites
 - [x] Install Rust toolchain (rustup)
@@ -232,23 +232,23 @@ Checkbox list for AI/dev execution. **Commit and push after each completed flow*
 - [x] Detect binary availability (`where` / `which`)
 - [x] Windows: spawn via `cmd /C` for npm `.cmd` shims
 - [ ] Optional agent args/model flags in settings (reuse CLI auth; no API keys in Alur)
-- [ ] Surface auth/token-expired UX (defer to CLI; show exit/error clearly)
+- [x] Surface auth/token-expired UX (defer to CLI; show exit/error clearly)
 
 #### 1.5 Diff Viewer
 - [x] Git status + per-file patch for workspace worktree
 - [x] Diff panel UI (file list + highlighted unified diff)
 - [x] Copy branch name
 - [x] Suggest `gh pr create --head <branch>`
-- [ ] Optional: open worktree in OS file manager
+- [x] Optional: open worktree in OS file manager
 - [ ] Optional: basic merge into base branch from UI (guardrails)
 
 #### Phase 1 polish / hardening
-- [ ] Interactive smoke: 4 workspaces parallel without UI freeze
-- [ ] Create workspace → agent ready < ~10s
+- [ ] Interactive smoke: 4 workspaces parallel without UI freeze (manual: `pnpm tauri dev`)
+- [ ] Create workspace → agent ready < ~10s (manual verify)
 - [ ] Needs-input status heuristic (optional)
-- [ ] Batch/throttle PTY event rendering under load
+- [x] Batch/throttle PTY event rendering under load
 - [ ] Cross-platform smoke (Windows done in dev; Mac + Linux)
-- [ ] License file (MIT or Apache-2.0 — open question)
+- [x] License file (MIT)
 
 ### Phase 2 — Shared Context (MCP Server)
 
