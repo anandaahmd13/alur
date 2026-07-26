@@ -31,6 +31,15 @@ pnpm install
 pnpm tauri dev
 ```
 
+Requires Rust (`cargo` on PATH). If you just installed rustup, **open a new terminal**, or use:
+
+```powershell
+$env:Path = "$env:USERPROFILE\.cargo\bin;" + $env:Path
+pnpm tauri dev
+```
+
+`pnpm tauri` auto-prepends `~/.cargo/bin` via `scripts/with-cargo.mjs`.
+
 ## Build
 
 ```bash
