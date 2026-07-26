@@ -4,6 +4,7 @@ import type {
   AgentType,
   AppState,
   KnowledgeEntry,
+  McpServerStatus,
   Project,
   Task,
   TaskStatus,
@@ -105,4 +106,7 @@ export const api = {
       req: { projectId, key, content },
     }),
   getSharedDbPath: () => invoke<string>("get_shared_db_path"),
+  registerWorkspaceMcp: (workspaceId: string) =>
+    invoke<string>("register_workspace_mcp", { workspaceId }),
+  mcpServerStatus: () => invoke<McpServerStatus>("mcp_server_status"),
 };

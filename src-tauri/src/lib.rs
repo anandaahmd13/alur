@@ -1,5 +1,6 @@
 mod commands;
 mod git;
+mod mcp_config;
 mod models;
 mod pty;
 mod store;
@@ -43,6 +44,8 @@ pub fn run() {
             commands::list_knowledge,
             commands::upsert_knowledge,
             commands::get_shared_db_path,
+            commands::register_workspace_mcp,
+            commands::mcp_server_status,
         ])
         .run(tauri::generate_context!())
         .expect("error while running tauri application");

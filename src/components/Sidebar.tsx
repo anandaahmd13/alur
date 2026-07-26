@@ -1,3 +1,4 @@
+import { useEffect } from "react";
 import { open } from "@tauri-apps/plugin-dialog";
 import { useAppStore } from "../stores/appStore";
 
@@ -18,6 +19,13 @@ export function Sidebar() {
   const setGridCols = useAppStore((s) => s.setGridCols);
   const gridCols = useAppStore((s) => s.gridCols);
   const agents = useAppStore((s) => s.agents);
+  const mcpStatus = useAppStore((s) => s.mcpStatus);
+  const loadMcpStatus = useAppStore((s) => s.loadMcpStatus);
+  const registerWorkspaceMcp = useAppStore((s) => s.registerWorkspaceMcp);
+
+  useEffect(() => {
+    void loadMcpStatus();
+  }, [loadMcpStatus]);
 
   const projectWorkspaces = workspaces.filter(
     (w) => w.projectId === activeProjectId && !w.archived,
@@ -99,6 +107,31 @@ export function Sidebar() {
             </div>
           ))}
         </div>
+      </div>
+
+      <div className="border-b border-zinc-800 px-3 py-2">
+        <div className="mb-1 text-[10px] font-semibold uppercase tracking-wider text-zinc-500">
+          MCP
+        </div>
+        <div className="flex items-center justify-between text-xs">
+          <span className="text-zinc-300">alur server</span>
+          <span
+            className={
+              mcpStatus?.ready ? "text-emerald-400" : "text-amber-400"
+            }
+            title={mcpStatus?.message ?? mcpStatus?.entry ?? ""}
+          >
+            {mcpStatus?.ready ? "ready" : "build needed"}
+          </span>
+        </div>
+        {selectedWorkspaceId && (
+          <button
+            className="mt-1 w-full rounded bg-zinc-800 px-2 py-1 text-[11px] text-zinc-300 hover:bg-zinc-700"
+            onClick={() => void registerWorkspaceMcp(selectedWorkspaceId)}
+          >
+            Re-register MCP for workspace
+          </button>
+        )}
       </div>
 
       <div className="flex items-center gap-1 border-b border-zinc-800 px-3 py-2">

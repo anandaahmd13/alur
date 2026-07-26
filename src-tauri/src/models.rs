@@ -200,3 +200,12 @@ pub struct UpsertKnowledgeRequest {
     pub key: String,
     pub content: String,
 }
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct McpServerStatus {
+    pub ready: bool,
+    pub entry: Option<String>,
+    pub db_path: Option<String>,
+    pub message: Option<String>,
+}

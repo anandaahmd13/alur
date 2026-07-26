@@ -81,3 +81,10 @@ export interface KnowledgeEntry {
   createdAt: string;
   updatedAt: string;
 }
+
+export interface McpServerStatus {
+  ready: boolean;
+  entry: string | null;
+  dbPath: string | null;
+  message: string | null;
+}

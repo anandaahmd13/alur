@@ -1,4 +1,5 @@
 use crate::git;
+use crate::mcp_config;
 use crate::models::*;
 use crate::pty::PtyManager;
 use crate::store::StateStore;
@@ -96,9 +97,9 @@ pub fn create_workspace(
     )
     .map_err(|e| e.to_string())?;
 
-    let workspace = Workspace {
+    let mut workspace = Workspace {
         id: Uuid::new_v4().to_string(),
-        project_id: project.id,
+        project_id: project.id.clone(),
         name: name.to_string(),
         branch,
         worktree_path: worktree_path.to_string_lossy().to_string(),
@@ -110,6 +111,11 @@ pub fn create_workspace(
         archived: false,
     };
 
+    if let Err(e) = mcp_config::write_workspace_mcp_config(&project, &workspace) {
+        // Non-fatal: workspace still usable; surface warning in last_error.
+        workspace.last_error = Some(format!("MCP auto-config skipped: {e}"));
+    }
+
     data.store
         .update(|state| {
             state.workspaces.push(workspace.clone());
@@ -117,6 +123,55 @@ pub fn create_workspace(
         .map_err(|e| e.to_string())?;
 
     Ok(workspace)
+}
+
+#[tauri::command]
+pub fn register_workspace_mcp(
+    data: State<'_, AppData>,
+    workspace_id: String,
+) -> Result<String, String> {
+    let (project, workspace) = data
+        .store
+        .with(|state| {
+            state
+                .workspaces
+                .iter()
+                .find(|w| w.id == workspace_id)
+                .and_then(|ws| {
+                    state
+                        .projects
+                        .iter()
+                        .find(|p| p.id == ws.project_id)
+                        .map(|p| (p.clone(), ws.clone()))
+                })
+        })
+        .ok_or_else(|| "Workspace not found".to_string())?;
+
+    let path = mcp_config::write_workspace_mcp_config(&project, &workspace)
+        .map_err(|e| e.to_string())?;
+    Ok(path.to_string_lossy().to_string())
+}
+
+#[tauri::command]
+pub fn mcp_server_status() -> Result<McpServerStatus, String> {
+    match mcp_config::resolve_mcp_entry() {
+        Ok(path) => Ok(McpServerStatus {
+            ready: true,
+            entry: Some(path.to_string_lossy().trim_start_matches(r"\\?\").to_string()),
+            db_path: shared_db_path()
+                .map(|p| p.to_string_lossy().to_string())
+                .ok(),
+            message: None,
+        }),
+        Err(e) => Ok(McpServerStatus {
+            ready: false,
+            entry: None,
+            db_path: shared_db_path()
+                .map(|p| p.to_string_lossy().to_string())
+                .ok(),
+            message: Some(e.to_string()),
+        }),
+    }
 }
 
 #[tauri::command]

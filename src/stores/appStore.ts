@@ -5,6 +5,7 @@ import type {
   AgentType,
   AppState,
   KnowledgeEntry,
+  McpServerStatus,
   Task,
   TaskStatus,
   Workspace,
@@ -26,6 +27,7 @@ interface UiState {
   createName: string;
   gridCols: 1 | 2 | 3;
   sharedDbPath: string | null;
+  mcpStatus: McpServerStatus | null;
 }
 
 interface AppStore extends AppState, UiState {
@@ -63,6 +65,8 @@ interface AppStore extends AppState, UiState {
   assignTaskWorkspace: (id: string, workspaceId: string | null) => Promise<void>;
   loadKnowledge: () => Promise<void>;
   upsertKnowledge: (key: string, content: string) => Promise<void>;
+  loadMcpStatus: () => Promise<void>;
+  registerWorkspaceMcp: (workspaceId: string) => Promise<void>;
 }
 
 const emptyState: AppState = {
@@ -87,6 +91,7 @@ export const useAppStore = create<AppStore>((set, get) => ({
   createName: "",
   gridCols: 2,
   sharedDbPath: null,
+  mcpStatus: null,
 
   setError: (error) => set({ error }),
   setCreateName: (createName) => set({ createName }),
@@ -282,6 +287,31 @@ export const useAppStore = create<AppStore>((set, get) => ({
     try {
       await api.upsertKnowledge(projectId, key, content);
       await get().loadKnowledge();
+    } catch (e) {
+      set({ error: String(e) });
+    }
+  },
+
+  loadMcpStatus: async () => {
+    try {
+      const mcpStatus = await api.mcpServerStatus();
+      set({ mcpStatus });
+    } catch (e) {
+      set({
+        mcpStatus: {
+          ready: false,
+          entry: null,
+          dbPath: null,
+          message: String(e),
+        },
+      });
+    }
+  },
+
+  registerWorkspaceMcp: async (workspaceId) => {
+    try {
+      await api.registerWorkspaceMcp(workspaceId);
+      await get().loadMcpStatus();
     } catch (e) {
       set({ error: String(e) });
     }

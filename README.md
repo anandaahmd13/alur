@@ -54,8 +54,14 @@ pnpm tauri build
 
 Branches: `alur/<workspace-name>`
 
+## Shared context (Phase 2)
+
+- Tasks + knowledge live in SQLite: `%LOCALAPPDATA%/com.alur.app/alur.db` (override `ALUR_DB_PATH`)
+- MCP server package: `packages/mcp-server` (`pnpm mcp:build`, `pnpm mcp:dev`)
+- Creating a workspace writes `.mcp.json` + `opencode.json` MCP entry into the worktree
+
 ## Phase roadmap
 
-1. **Phase 1** — Terminal shell (this release)
-2. **Phase 2** — Shared context MCP server
+1. **Phase 1** — Terminal shell
+2. **Phase 2** — Shared context MCP server (in progress)
 3. **Phase 3** — Swarm orchestration (roles, mailbox, dispatch)
