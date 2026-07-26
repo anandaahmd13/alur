@@ -253,26 +253,26 @@ Checkbox list for AI/dev execution. **Commit and push after each completed flow*
 ### Phase 2 — Shared Context (MCP Server)
 
 #### 2.1 Local MCP server skeleton
-- [ ] Package: Node.js/TypeScript MCP server
-- [ ] SQLite storage (local file)
-- [ ] Tools: `list_tasks`, `create_task`, `claim_task`, `update_task_status`
-- [ ] Manual connect docs for Claude Code / OpenCode
+- [x] Package: Node.js/TypeScript MCP server (`packages/mcp-server`)
+- [x] SQLite storage (local file, shared `alur.db`)
+- [x] Tools: `list_tasks`, `create_task`, `claim_task`, `update_task_status`
+- [x] Manual connect docs for Claude Code / OpenCode
 
 #### 2.2 Task lifecycle
-- [ ] Status: `todo → in-progress → in-review → done`
-- [ ] Fields: title, description, acceptance criteria, assigned workspace
-- [ ] Create/edit tasks from Alur UI
-- [ ] Agent can claim + update status via MCP
+- [x] Status: `todo → in-progress → in-review → done`
+- [x] Fields: title, description, acceptance criteria, assigned workspace
+- [x] Create/edit tasks from Alur UI
+- [x] Agent can claim + update status via MCP
 
 #### 2.3 Auto-registration per workspace
-- [ ] On workspace create, auto-wire MCP config for that worktree
-- [ ] Scope tasks per project / workspace
-- [ ] No manual MCP setup for new workspaces
+- [x] On workspace create, auto-wire MCP config for that worktree
+- [x] Scope tasks per project / workspace (`project_id` / `workspace_id` env)
+- [x] No manual MCP setup for new workspaces (re-register button available)
 
 #### 2.4 Project knowledge store
-- [ ] Shared notes/context store (SQLite)
-- [ ] MCP tools: read/write/query knowledge
-- [ ] Agents can fetch acceptance criteria / project notes without paste
+- [x] Shared notes/context store (SQLite)
+- [x] MCP tools: read/write/query knowledge
+- [x] Agents can fetch acceptance criteria / project notes without paste
 
 ### Phase 3 — Orchestration (Swarm)
 
