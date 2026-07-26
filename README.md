@@ -62,6 +62,17 @@ pnpm mcp:build
 pnpm tauri build
 ```
 
+Setelah build, **tidak perlu buka dari terminal**:
+
+| Cara | Path (Windows) |
+|------|----------------|
+| Double-click exe | `src-tauri\target\release\alur.exe` |
+| Installer NSIS | `src-tauri\target\release\bundle\nsis\Alur_0.2.0_x64-setup.exe` |
+| Installer MSI | `src-tauri\target\release\bundle\msi\Alur_0.2.0_x64_en-US.msi` |
+
+- `pnpm tauri dev` = mode development (butuh terminal + Vite)
+- `alur.exe` / setup = app standalone (buka seperti app biasa)
+
 See [RELEASE.md](./RELEASE.md) for alpha install notes and limitations.
 
 ## Worktree layout
